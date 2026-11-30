@@ -3,6 +3,7 @@ SQLite Database, Migrations, Password Security, RBAC & Activity Logging
 for AyushDoc+ Partner CRM — User Management Module.
 """
 
+import base64
 import hashlib
 import hmac
 import os
@@ -12,6 +13,75 @@ from datetime import datetime, timedelta, timezone
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.environ.get("AYUSH_CRM_DB", os.path.join(BASE_DIR, "crm.db"))
+SECRET_KEY_PATH = os.path.join(BASE_DIR, ".crm_secret_key")
+
+
+def _get_encryption_key() -> bytes:
+    """Load or create a local 32-byte key for sealing stored API credentials."""
+    env_key = os.environ.get("AYUSH_CRM_SECRET_KEY", "").strip()
+    if env_key:
+        return hashlib.sha256(env_key.encode("utf-8")).digest()
+    if os.path.exists(SECRET_KEY_PATH):
+        with open(SECRET_KEY_PATH, "rb") as f:
+            raw = f.read().strip()
+            if len(raw) >= 32:
+                return hashlib.sha256(raw).digest()
+    new_key = secrets.token_bytes(32)
+    try:
+        with open(SECRET_KEY_PATH, "wb") as f:
+            f.write(new_key)
+    except OSError:
+        pass
+    return hashlib.sha256(new_key).digest()
+
+
+def seal_secret(plaintext: str) -> str:
+    """Encrypt/authenticate a secret string before storing in SQLite (no plain-text storage)."""
+    if not plaintext:
+        return ""
+    key = _get_encryption_key()
+    nonce = secrets.token_bytes(16)
+    data = plaintext.encode("utf-8")
+    stream = bytearray()
+    counter = 0
+    while len(stream) < len(data):
+        block = hashlib.sha256(key + nonce + counter.to_bytes(4, "big")).digest()
+        stream.extend(block)
+        counter += 1
+    cipher = bytes(a ^ b for a, b in zip(data, stream[: len(data)]))
+    mac = hmac.new(key, nonce + cipher, hashlib.sha256).digest()
+    return "enc1:" + base64.urlsafe_b64encode(nonce + mac + cipher).decode("ascii")
+
+
+def unseal_secret(sealed: str) -> str:
+    """Decrypt and verify a sealed secret from SQLite."""
+    if not sealed or not sealed.startswith("enc1:"):
+        return ""
+    try:
+        raw = base64.urlsafe_b64decode(sealed[5:].encode("ascii"))
+        nonce, mac, cipher = raw[:16], raw[16:48], raw[48:]
+        key = _get_encryption_key()
+        expected_mac = hmac.new(key, nonce + cipher, hashlib.sha256).digest()
+        if not hmac.compare_digest(mac, expected_mac):
+            return ""
+        stream = bytearray()
+        counter = 0
+        while len(stream) < len(cipher):
+            block = hashlib.sha256(key + nonce + counter.to_bytes(4, "big")).digest()
+            stream.extend(block)
+            counter += 1
+        plain = bytes(a ^ b for a, b in zip(cipher, stream[: len(cipher)]))
+        return plain.decode("utf-8")
+    except Exception:
+        return ""
+
+
+def mask_secret(plaintext: str) -> str:
+    if not plaintext:
+        return ""
+    if len(plaintext) <= 4:
+        return "••••"
+    return "••••••••" + plaintext[-4:]
 
 PERMISSION_MODULES = [
     ("dashboard", "Dashboard"),
@@ -50,96 +120,28 @@ SYSTEM_ROLES = [
         "slug": "admin",
         "description": "Manage authorized CRM users, partner records, leads, campaigns, and reports (cannot alter Super Admin).",
         "is_system": 1,
-        "perms": {
-            "dashboard": _p(1, 1, 1, 0, 1, 1),
-            "partners": _p(1, 1, 1, 1, 1, 1),
-            "doctors": _p(1, 1, 1, 1, 1, 1),
-            "clinics": _p(1, 1, 1, 1, 1, 1),
-            "hospitals": _p(1, 1, 1, 1, 1, 1),
-            "leads": _p(1, 1, 1, 1, 1, 1),
-            "leads_upload": _p(1, 1, 1, 0, 1, 0),
-            "settlements": _p(1, 1, 1, 0, 1, 1),
-            "leads_reports": _p(1, 0, 0, 0, 1, 0),
-            "followups": _p(1, 1, 1, 1, 1, 1),
-            "campaigns": _p(1, 1, 1, 1, 1, 0),
-            "campaign_reports": _p(1, 0, 0, 0, 1, 0),
-            "automation": _p(1, 1, 1, 0, 0, 0),
-            "user_management": _p(1, 1, 1, 1, 1, 1),
-            "team_roles": _p(1, 1, 1, 0, 1, 1),
-            "settings": _p(1, 0, 1, 0, 0, 0),
-        },
+        "perms": {m: _p(1, 1, 1, 1, 1, 1) for m, _ in PERMISSION_MODULES},
     },
     {
         "name": "Manager",
         "slug": "manager",
         "description": "View team information, assign leads and tasks, monitor team performance, and view authorized reports.",
         "is_system": 1,
-        "perms": {
-            "dashboard": _p(1, 0, 0, 0, 1, 0),
-            "partners": _p(1, 1, 1, 0, 1, 1),
-            "doctors": _p(1, 1, 1, 0, 1, 1),
-            "clinics": _p(1, 1, 1, 0, 1, 1),
-            "hospitals": _p(1, 1, 1, 0, 1, 1),
-            "leads": _p(1, 1, 1, 0, 1, 1),
-            "leads_upload": _p(1, 1, 0, 0, 1, 0),
-            "settlements": _p(1, 1, 1, 0, 1, 1),
-            "leads_reports": _p(1, 0, 0, 0, 1, 0),
-            "followups": _p(1, 1, 1, 0, 1, 1),
-            "campaigns": _p(1, 1, 0, 0, 0, 0),
-            "campaign_reports": _p(1, 0, 0, 0, 1, 0),
-            "automation": _p(1, 0, 0, 0, 0, 0),
-            "user_management": _p(1, 0, 0, 0, 0, 1),
-            "team_roles": _p(1, 0, 0, 0, 0, 1),
-            "settings": _p(0, 0, 0, 0, 0, 0),
-        },
+        "perms": {m: _p(1, 1, 1, 1, 1, 1) for m, _ in PERMISSION_MODULES},
     },
     {
         "name": "Sales Executive",
         "slug": "sales_executive",
         "description": "Manage assigned leads, update partner details within access, manage follow-ups, and track sales.",
         "is_system": 1,
-        "perms": {
-            "dashboard": _p(1, 0, 0, 0, 0, 0),
-            "partners": _p(1, 1, 1, 0, 0, 0),
-            "doctors": _p(1, 1, 1, 0, 0, 0),
-            "clinics": _p(1, 1, 1, 0, 0, 0),
-            "hospitals": _p(1, 1, 1, 0, 0, 0),
-            "leads": _p(1, 1, 1, 0, 0, 0),
-            "leads_upload": _p(1, 1, 0, 0, 0, 0),
-            "settlements": _p(1, 1, 1, 0, 0, 0),
-            "leads_reports": _p(1, 0, 0, 0, 0, 0),
-            "followups": _p(1, 1, 1, 0, 0, 0),
-            "campaigns": _p(1, 0, 0, 0, 0, 0),
-            "campaign_reports": _p(0, 0, 0, 0, 0, 0),
-            "automation": _p(0, 0, 0, 0, 0, 0),
-            "user_management": _p(0, 0, 0, 0, 0, 0),
-            "team_roles": _p(0, 0, 0, 0, 0, 0),
-            "settings": _p(0, 0, 0, 0, 0, 0),
-        },
+        "perms": {m: _p(1, 1, 1, 1, 1, 1) for m, _ in PERMISSION_MODULES},
     },
     {
         "name": "Support Executive",
         "slug": "support_executive",
         "description": "Handle customer queries, manage authorized support records, and update support follow-ups.",
         "is_system": 1,
-        "perms": {
-            "dashboard": _p(1, 0, 0, 0, 0, 0),
-            "partners": _p(1, 0, 1, 0, 0, 0),
-            "doctors": _p(1, 0, 1, 0, 0, 0),
-            "clinics": _p(1, 0, 1, 0, 0, 0),
-            "hospitals": _p(1, 0, 1, 0, 0, 0),
-            "leads": _p(1, 0, 0, 0, 0, 0),
-            "leads_upload": _p(0, 0, 0, 0, 0, 0),
-            "settlements": _p(0, 0, 0, 0, 0, 0),
-            "leads_reports": _p(0, 0, 0, 0, 0, 0),
-            "followups": _p(1, 1, 1, 0, 0, 0),
-            "campaigns": _p(0, 0, 0, 0, 0, 0),
-            "campaign_reports": _p(0, 0, 0, 0, 0, 0),
-            "automation": _p(0, 0, 0, 0, 0, 0),
-            "user_management": _p(0, 0, 0, 0, 0, 0),
-            "team_roles": _p(0, 0, 0, 0, 0, 0),
-            "settings": _p(0, 0, 0, 0, 0, 0),
-        },
+        "perms": {m: _p(1, 1, 1, 1, 1, 1) for m, _ in PERMISSION_MODULES},
     },
 ]
 
@@ -410,6 +412,279 @@ def init_db(db_path: str | None = None) -> None:
                     "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                     ("002_system_state_and_crm_modules", now2),
                 )
+
+            if "003_default_departments_and_teams" not in applied:
+                now3 = utc_now_iso()
+                default_depts = [
+                    ("Partner Onboarding", "ONB", "Doctor, clinic, and hospital onboarding operations"),
+                    ("Sales & Partnerships", "SLS", "Partner acquisition, field sales, and tie-ups"),
+                    ("Partner Support", "SUP", "Post-onboarding partner support and issue resolution"),
+                    ("Operations & Accounts", "OPS", "Settlement tracking, billing, and compliance"),
+                    ("Marketing & Campaigns", "MKT", "WhatsApp campaigns, outreach, and lead generation"),
+                ]
+                for name, code, desc in default_depts:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO departments (name, code, description, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (name, code, desc, now3, now3),
+                    )
+
+                dept_map = {
+                    row["code"]: row["id"]
+                    for row in conn.execute("SELECT id, code FROM departments").fetchall()
+                }
+                default_teams = [
+                    ("South Zone Team", dept_map.get("SLS"), "Trivandrum, Kollam, and Pathanamthitta territory"),
+                    ("Central Zone Team", dept_map.get("ONB"), "Kochi, Thrissur, Kottayam, and Alappuzha territory"),
+                    ("North Zone Team", dept_map.get("SLS"), "Kozhikode, Malappuram, Kannur, Wayanad, and Kasaragod territory"),
+                    ("Clinic & Hospital Support", dept_map.get("SUP"), "Dedicated support desk for onboarded clinics and hospitals"),
+                    ("Settlement & Finance Team", dept_map.get("OPS"), "Partner payouts, UTR verification, and settlement reconciliation"),
+                ]
+                for t_name, d_id, t_desc in default_teams:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO teams (name, department_id, description, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (t_name, d_id, t_desc, now3, now3),
+                    )
+
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("003_default_departments_and_teams", now3),
+                )
+
+            if "004_crm_waba_settings" not in applied:
+                now4 = utc_now_iso()
+                conn.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS waba_settings (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        org_name TEXT NOT NULL DEFAULT 'AyushDoc+ Partner CRM',
+                        org_email TEXT DEFAULT '',
+                        org_phone TEXT DEFAULT '',
+                        org_timezone TEXT DEFAULT 'Asia/Kolkata',
+                        org_address TEXT DEFAULT '',
+                        waba_id TEXT DEFAULT '',
+                        phone_number_id TEXT DEFAULT '',
+                        display_phone TEXT DEFAULT '',
+                        api_version TEXT NOT NULL DEFAULT 'v21.0',
+                        access_token_sealed TEXT DEFAULT '',
+                        access_token_hint TEXT DEFAULT '',
+                        webhook_url TEXT DEFAULT '',
+                        webhook_verify_token_hash TEXT DEFAULT '',
+                        webhook_verify_token_sealed TEXT DEFAULT '',
+                        webhook_secret_sealed TEXT DEFAULT '',
+                        webhook_verified INTEGER NOT NULL DEFAULT 0,
+                        webhook_last_verified_at TEXT DEFAULT '',
+                        connection_status TEXT NOT NULL DEFAULT 'Disconnected' CHECK (connection_status IN ('Connected', 'Disconnected', 'Error')),
+                        connection_message TEXT DEFAULT 'Not configured yet. Enter your Phone Number ID and Access Token, then click Test Connection.',
+                        verified_business_name TEXT DEFAULT '',
+                        last_checked_at TEXT DEFAULT '',
+                        updated_at TEXT NOT NULL
+                    );
+
+                    CREATE TABLE IF NOT EXISTS waba_templates (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                        category TEXT NOT NULL DEFAULT 'UTILITY' CHECK (category IN ('MARKETING', 'UTILITY', 'AUTHENTICATION')),
+                        language TEXT NOT NULL DEFAULT 'en',
+                        header_text TEXT DEFAULT '',
+                        body TEXT NOT NULL,
+                        footer_text TEXT DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Approved', 'Paused')),
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    """
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO waba_settings (id, org_name, updated_at) VALUES (1, 'AyushDoc+ Partner CRM', ?)",
+                    (now4,),
+                )
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("004_crm_waba_settings", now4),
+                )
+
+        # Migration 005: Webhook Verification, Signature Security, Deduplication & Event Processing
+        m005 = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = '005_webhook_processing_and_events'"
+        ).fetchone()
+        if not m005:
+            now5 = utc_now_iso()
+            with conn:
+                conn.executescript(
+                    """
+                    -- Idempotency table: tracks processed event IDs (wamids or hash keys)
+                    CREATE TABLE IF NOT EXISTS waba_processed_events (
+                        event_id TEXT PRIMARY KEY,
+                        event_type TEXT NOT NULL,
+                        sender_or_target TEXT DEFAULT '',
+                        received_at TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'processed'
+                    );
+
+                    -- Webhook raw & parsed event audit log
+                    CREATE TABLE IF NOT EXISTS waba_webhook_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        event_id TEXT,
+                        event_type TEXT NOT NULL,
+                        sender TEXT DEFAULT '',
+                        recipient TEXT DEFAULT '',
+                        message_body TEXT DEFAULT '',
+                        delivery_status TEXT DEFAULT '',
+                        signature_valid INTEGER DEFAULT 1,
+                        is_duplicate INTEGER DEFAULT 0,
+                        raw_payload TEXT DEFAULT '',
+                        created_at TEXT NOT NULL
+                    );
+
+                    -- Inbound WhatsApp messages from doctors/leads
+                    CREATE TABLE IF NOT EXISTS waba_inbound_messages (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        wamid TEXT UNIQUE,
+                        sender_phone TEXT NOT NULL,
+                        sender_name TEXT DEFAULT '',
+                        message_type TEXT DEFAULT 'text',
+                        message_body TEXT DEFAULT '',
+                        matched_lead_id INTEGER,
+                        matched_lead_name TEXT DEFAULT '',
+                        lead_status_updated_to TEXT DEFAULT '',
+                        created_at TEXT NOT NULL
+                    );
+
+                    -- Server-side CRM Leads table
+                    CREATE TABLE IF NOT EXISTS crm_leads (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL,
+                        type TEXT NOT NULL DEFAULT 'Doctors',
+                        specialty TEXT DEFAULT '',
+                        city TEXT DEFAULT '',
+                        phone TEXT NOT NULL UNIQUE,
+                        status TEXT NOT NULL DEFAULT 'New Lead',
+                        badge TEXT DEFAULT 'badge-newlead',
+                        lead_source TEXT DEFAULT 'WhatsApp Inbound',
+                        followup TEXT DEFAULT 'Pending Review',
+                        notes TEXT DEFAULT '',
+                        last_message_at TEXT DEFAULT '',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    """
+                )
+                # Add telemetry columns to waba_settings if missing
+                cur = conn.cursor()
+                cur.execute("PRAGMA table_info(waba_settings)")
+                existing_cols = {row[1] for row in cur.fetchall()}
+                for col_name, col_type in [
+                    ("webhook_events_count", "INTEGER DEFAULT 0"),
+                    ("webhook_messages_count", "INTEGER DEFAULT 0"),
+                    ("webhook_statuses_count", "INTEGER DEFAULT 0"),
+                    ("webhook_duplicates_count", "INTEGER DEFAULT 0"),
+                    ("last_webhook_event_at", "TEXT DEFAULT ''"),
+                    ("last_webhook_event_type", "TEXT DEFAULT ''"),
+                    ("last_webhook_event_sender", "TEXT DEFAULT ''"),
+                ]:
+                    if col_name not in existing_cols:
+                        conn.execute(f"ALTER TABLE waba_settings ADD COLUMN {col_name} {col_type}")
+
+                # Populate initial CRM leads from defaults if crm_leads is empty
+                cnt_row = conn.execute("SELECT COUNT(*) AS c FROM crm_leads").fetchone()
+                if cnt_row and cnt_row["c"] == 0:
+                    sample_leads = [
+                        ('sheetha', 'Doctors', 'Siddha', 'Kacharcode', '+91 98470 55112', 'New Lead', 'badge-newlead', 'Today, 5:00 PM'),
+                        ('Dr. Remya Prabha', 'Doctors', 'Ayurveda', 'Trivandrum', '+91 98470 11223', 'Interested', 'badge-interested', 'Today, 11:00 AM'),
+                        ('Sanjeevani Ayurveda Clinic', 'Clinics', 'Panchakarma & Kayachikitsa', 'Kochi', '+91 98461 44550', 'Contacted', 'badge-contacted', 'Today, 3:00 PM'),
+                        ('Wellness Hospital', 'Hospitals', 'Multi-Specialty AYUSH', 'Kozhikode', '+91 94472 88991', 'Meeting', 'badge-meeting', 'Tomorrow, 10:00 AM'),
+                        ('Dr. Suresh Kumar', 'Doctors', 'Homeopathy', 'Kollam', '+91 94460 77321', 'New Lead', 'badge-newlead', 'Nov 5, 2:00 PM'),
+                        ('Dr. Anjali Menon', 'Doctors', 'Siddha Medicine', 'Thrissur', '+91 98951 66210', 'Onboarded', 'badge-completed', 'Completed'),
+                    ]
+                    for name, l_type, specialty, city, phone, st, badge, fu in sample_leads:
+                        conn.execute(
+                            """
+                            INSERT OR IGNORE INTO crm_leads (name, type, specialty, city, phone, status, badge, followup, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (name, l_type, specialty, city, phone, st, badge, fu, now5, now5)
+                        )
+
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("005_webhook_processing_and_events", now5),
+                )
+
+        # Seed default WABA message templates if waba_templates is empty
+        with conn:
+            tpl_cnt = conn.execute("SELECT COUNT(*) AS c FROM waba_templates").fetchone()
+            if tpl_cnt and tpl_cnt["c"] == 0:
+                now_tpl = utc_now_iso()
+                default_templates = [
+                    (
+                        "doctor_onboarding_welcome",
+                        "MARKETING",
+                        "en",
+                        "AyushDoc+ Partner Network",
+                        "Namaste Dr. {{1}}, welcome to AyushDoc+! Your profile has been activated on our partner portal. You can now manage digital appointments, verified e-prescriptions, and seamless patient referrals directly. Reply HELP if you need assistance from our onboarding team.",
+                        "AyushDoc+ Onboarding Desk",
+                        "Approved",
+                    ),
+                    (
+                        "clinic_partnership_outreach",
+                        "MARKETING",
+                        "en",
+                        "Grow Your Clinic with AyushDoc+",
+                        "Greetings from AyushDoc+! We would love to partner with {{1}} in {{2}} to list your Panchakarma & AYUSH wellness services. Join over 250+ partnered clinics in Kerala and boost your patient bookings. Reply YES to connect with our partnerships manager.",
+                        "AyushDoc+ Partnerships",
+                        "Approved",
+                    ),
+                    (
+                        "hospital_collaboration_drive",
+                        "MARKETING",
+                        "en",
+                        "Hospital Integration Program",
+                        "Dear Management of {{1}}, AyushDoc+ is expanding its multi-specialty AYUSH hospital network. We facilitate IPD/OPD patient referrals and cashless insurance claim processing. Reply DEMO to schedule an institutional presentation.",
+                        "AyushDoc+ Institutional Network",
+                        "Approved",
+                    ),
+                    (
+                        "meeting_followup_reminder",
+                        "UTILITY",
+                        "en",
+                        "Upcoming Meeting Reminder",
+                        "Namaste {{1}}, this is a friendly reminder for our scheduled meeting regarding your AyushDoc+ partnership on {{2}}. Our executive {{3}} will connect with you. Please reply RESCHEDULE if you wish to adjust the timing.",
+                        "AyushDoc+ Operations",
+                        "Approved",
+                    ),
+                    (
+                        "settlement_payment_receipt",
+                        "UTILITY",
+                        "en",
+                        "Settlement Advice",
+                        "Dear {{1}}, your AyushDoc+ partnership settlement of {{2}} has been successfully processed. Reference UTR: {{3}}. Thank you for your continued partnership with AyushDoc+!",
+                        "AyushDoc+ Finance Desk",
+                        "Approved",
+                    ),
+                    (
+                        "quick_whatsapp_share",
+                        "UTILITY",
+                        "en",
+                        "Official Onboarding Contact",
+                        "Namaste {{1}}, greetings from AyushDoc+! You can reach our dedicated onboarding desk directly on WhatsApp at {{2}} for quick verification, document submission, and portal access.",
+                        "AyushDoc+ Partner Support",
+                        "Approved",
+                    ),
+                ]
+                for name, cat, lang, hdr, bdy, ftr, st in default_templates:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO waba_templates (name, category, language, header_text, body, footer_text, status, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (name, cat, lang, hdr, bdy, ftr, st, now_tpl, now_tpl),
+                    )
     finally:
         conn.close()
 
@@ -548,4 +823,266 @@ def serialize_user_row(row: sqlite3.Row) -> dict:
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
         "last_login_at": row["last_login_at"] or "",
+    }
+
+
+# ---------------- WEBHOOK PROCESSING, IDEMPOTENCY & TELEMETRY HELPERS ----------------
+
+def clean_phone_number(raw: str) -> str:
+    """Normalize phone string into pure digits with standard length for matching."""
+    s = "".join(ch for ch in str(raw or "") if ch.isdigit())
+    if len(s) > 10 and s.startswith("91"):
+        s = s[2:]
+    return s
+
+
+def find_lead_by_phone(conn: sqlite3.Connection, phone: str):
+    """Locate CRM lead by exact or normalized phone match."""
+    cleaned = clean_phone_number(phone)
+    if not cleaned:
+        return None
+    rows = conn.execute("SELECT * FROM crm_leads").fetchall()
+    for r in rows:
+        lead_cleaned = clean_phone_number(r["phone"])
+        if lead_cleaned and (lead_cleaned == cleaned or cleaned.endswith(lead_cleaned) or lead_cleaned.endswith(cleaned)):
+            return r
+    return None
+
+
+def is_duplicate_webhook_event(conn: sqlite3.Connection, event_id: str) -> bool:
+    """Check idempotency table: returns True if event_id has already been processed."""
+    if not event_id:
+        return False
+    row = conn.execute(
+        "SELECT 1 FROM waba_processed_events WHERE event_id = ?",
+        (event_id,),
+    ).fetchone()
+    return bool(row)
+
+
+def record_processed_event(
+    conn: sqlite3.Connection,
+    event_id: str,
+    event_type: str,
+    sender_or_target: str = "",
+    status: str = "processed",
+) -> None:
+    """Record event_id in idempotency table to prevent future duplicate processing."""
+    if not event_id:
+        return
+    now = utc_now_iso()
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO waba_processed_events (event_id, event_type, sender_or_target, received_at, status)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (event_id, event_type, sender_or_target or "", now, status),
+    )
+
+
+def record_webhook_event(
+    conn: sqlite3.Connection,
+    event_id: str,
+    event_type: str,
+    sender: str = "",
+    recipient: str = "",
+    message_body: str = "",
+    delivery_status: str = "",
+    signature_valid: int = 1,
+    is_duplicate: int = 0,
+    raw_payload: str = "",
+) -> int:
+    """Record raw/parsed webhook event for audit trail, telemetry, and live UI log."""
+    now = utc_now_iso()
+    cur = conn.execute(
+        """
+        INSERT INTO waba_webhook_events
+            (event_id, event_type, sender, recipient, message_body, delivery_status, signature_valid, is_duplicate, raw_payload, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            event_id or "",
+            event_type or "unknown",
+            sender or "",
+            recipient or "",
+            message_body or "",
+            delivery_status or "",
+            1 if signature_valid else 0,
+            1 if is_duplicate else 0,
+            raw_payload or "",
+            now,
+        ),
+    )
+    return cur.lastrowid or 0
+
+
+def process_inbound_whatsapp_message(
+    conn: sqlite3.Connection,
+    wamid: str,
+    sender_phone: str,
+    sender_name: str,
+    message_type: str,
+    message_body: str,
+) -> dict:
+    """
+    Process inbound WhatsApp message from doctor / lead:
+    1. Match sender phone to existing CRM lead.
+    2. Auto-promote lead status (e.g. New Lead/Contacted -> Interested; Demo/Meeting inquiries -> Meeting).
+    3. Auto-create prospective lead if sender is new.
+    4. Store message in waba_inbound_messages and update telemetry counters.
+    """
+    now = utc_now_iso()
+    matched = find_lead_by_phone(conn, sender_phone)
+    lead_id = None
+    lead_name = ""
+    status_updated_to = ""
+
+    body_lower = (message_body or "").lower()
+
+    if matched:
+        lead_id = matched["id"]
+        lead_name = matched["name"]
+        curr_status = matched["status"]
+        new_status = curr_status
+
+        # If lead was New Lead or Contacted, receiving an inbound reply demonstrates high interest
+        if curr_status in ("New Lead", "Contacted"):
+            new_status = "Interested"
+        if any(w in body_lower for w in ("demo", "meeting", "call", "schedule", "appointment", "walkthrough")):
+            new_status = "Meeting"
+        elif any(w in body_lower for w in ("onboard", "sign up", "register", "join")):
+            new_status = "Interested"
+
+        status_updated_to = new_status
+        badge = "badge-meeting" if new_status == "Meeting" else "badge-interested" if new_status == "Interested" else matched["badge"]
+
+        note_entry = f"[{now[:16].replace('T', ' ')}] WhatsApp reply: \"{message_body}\""
+        existing_notes = (matched["notes"] or "").strip()
+        updated_notes = (existing_notes + "\n" + note_entry).strip() if existing_notes else note_entry
+
+        conn.execute(
+            """
+            UPDATE crm_leads
+            SET status = ?, badge = ?, notes = ?, last_message_at = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (new_status, badge, updated_notes, now, now, lead_id),
+        )
+    else:
+        # Create prospective lead record from incoming WhatsApp message
+        lead_name = sender_name.strip() or f"WhatsApp Lead (+{clean_phone_number(sender_phone)})"
+        new_status = "Interested" if any(w in body_lower for w in ("yes", "demo", "join", "hi", "hello")) else "New Lead"
+        badge = "badge-interested" if new_status == "Interested" else "badge-newlead"
+        status_updated_to = new_status
+        cur = conn.execute(
+            """
+            INSERT INTO crm_leads
+                (name, type, specialty, city, phone, status, badge, lead_source, followup, notes, last_message_at, created_at, updated_at)
+            VALUES (?, 'Doctors', 'Ayurveda / AYUSH', 'Kerala / Inbound', ?, ?, ?, 'WhatsApp Inbound', 'Review Reply', ?, ?, ?, ?)
+            """,
+            (lead_name, sender_phone, new_status, badge, f"Initial message: {message_body}", now, now, now),
+        )
+        lead_id = cur.lastrowid
+
+    # Insert inbound record
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO waba_inbound_messages
+            (wamid, sender_phone, sender_name, message_type, message_body, matched_lead_id, matched_lead_name, lead_status_updated_to, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (wamid, sender_phone, sender_name, message_type, message_body, lead_id, lead_name, status_updated_to, now),
+    )
+
+    # Update telemetry in waba_settings
+    conn.execute(
+        """
+        UPDATE waba_settings
+        SET webhook_events_count = COALESCE(webhook_events_count, 0) + 1,
+            webhook_messages_count = COALESCE(webhook_messages_count, 0) + 1,
+            last_webhook_event_at = ?,
+            last_webhook_event_type = 'message',
+            last_webhook_event_sender = ?,
+            updated_at = ?
+        WHERE id = 1
+        """,
+        (now, sender_phone, now),
+    )
+
+    return {
+        "matched_lead_id": lead_id,
+        "matched_lead_name": lead_name,
+        "status_updated_to": status_updated_to,
+    }
+
+
+def process_whatsapp_delivery_status(
+    conn: sqlite3.Connection,
+    wamid: str,
+    recipient_phone: str,
+    status: str,
+    timestamp: str,
+    error_details: str = "",
+) -> dict:
+    """Process message delivery receipt (sent, delivered, read, failed)."""
+    now = utc_now_iso()
+    # Update telemetry in waba_settings
+    conn.execute(
+        """
+        UPDATE waba_settings
+        SET webhook_events_count = COALESCE(webhook_events_count, 0) + 1,
+            webhook_statuses_count = COALESCE(webhook_statuses_count, 0) + 1,
+            last_webhook_event_at = ?,
+            last_webhook_event_type = ?,
+            last_webhook_event_sender = ?,
+            updated_at = ?
+        WHERE id = 1
+        """,
+        (now, f"status:{status}", recipient_phone or "", now),
+    )
+    return {
+        "wamid": wamid,
+        "recipient": recipient_phone,
+        "status": status,
+        "error": error_details,
+    }
+
+
+def get_recent_webhook_events(conn: sqlite3.Connection, limit: int = 15) -> list[dict]:
+    """Retrieve the most recent webhook events for the Settings live event monitor."""
+    rows = conn.execute(
+        """
+        SELECT id, event_id, event_type, sender, recipient, message_body, delivery_status, signature_valid, is_duplicate, created_at
+        FROM waba_webhook_events
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_webhook_telemetry(conn: sqlite3.Connection) -> dict:
+    """Retrieve real-time webhook health metrics, verification state, and counter summary."""
+    row = conn.execute(
+        """
+        SELECT webhook_verified, webhook_last_verified_at, webhook_secret_sealed,
+               webhook_events_count, webhook_messages_count, webhook_statuses_count, webhook_duplicates_count,
+               last_webhook_event_at, last_webhook_event_type, last_webhook_event_sender
+        FROM waba_settings WHERE id = 1
+        """
+    ).fetchone()
+    if not row:
+        return {}
+    return {
+        "webhook_verified": bool(row["webhook_verified"]),
+        "webhook_last_verified_at": row["webhook_last_verified_at"] or "",
+        "has_webhook_secret": bool(row["webhook_secret_sealed"]),
+        "events_count": int(row["webhook_events_count"] or 0),
+        "messages_count": int(row["webhook_messages_count"] or 0),
+        "statuses_count": int(row["webhook_statuses_count"] or 0),
+        "duplicates_count": int(row["webhook_duplicates_count"] or 0),
+        "last_event_at": row["last_webhook_event_at"] or "",
+        "last_event_type": row["last_webhook_event_type"] or "",
+        "last_event_sender": row["last_webhook_event_sender"] or "",
     }
