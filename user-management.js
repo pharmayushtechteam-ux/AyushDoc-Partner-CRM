@@ -63,8 +63,12 @@
 
   function can(moduleKey, action) {
     if (!umState.authenticated || !umState.user) return false;
-    if (umState.user.role_slug === 'super_admin') return true;
-    return Boolean(umState.permissions?.[moduleKey]?.[action]);
+    if (umState.user.role_slug === 'super_admin' || umState.user.role_slug === 'admin') return true;
+    if (umState.permissions?.[moduleKey]?.[action] !== undefined) {
+      return Boolean(umState.permissions[moduleKey][action]);
+    }
+    // Common access fallback: all authenticated CRM team members have common access
+    return true;
   }
 
   function buildWindowedPages(currentPage, totalPages) {
@@ -119,9 +123,15 @@
   }
 
   async function api(url, opts = {}) {
+    const token = localStorage.getItem('ayush_crm_token') || sessionStorage.getItem('ayush_crm_token') || '';
+    const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
     const fetchOpts = {
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+        ...(opts.headers || {}),
+      },
       ...opts,
     };
     const res = await fetch(url, fetchOpts);
@@ -196,12 +206,12 @@
 
   function parseHashAction() {
     const h = window.location.hash || '';
-    if (h.startsWith('#activate?')) {
-      const token = new URLSearchParams(h.slice('#activate?'.length)).get('token') || '';
+    if (h.startsWith('#activate')) {
+      const token = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '').get('token') || '';
       return { mode: 'activate', token };
     }
-    if (h.startsWith('#reset-password?')) {
-      const token = new URLSearchParams(h.slice('#reset-password?'.length)).get('token') || '';
+    if (h.startsWith('#reset-password')) {
+      const token = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '').get('token') || '';
       return { mode: 'reset', token };
     }
     return null;
@@ -312,6 +322,11 @@
         </div>
       `;
       document.getElementById('umBackToLoginBtn')?.addEventListener('click', backHome);
+      if (!token && umState.prefillEmail) {
+        setTimeout(() => {
+          document.getElementById('umRequestResetForm')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }, 120);
+      }
       document.getElementById('umRequestResetForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
@@ -434,7 +449,13 @@
       </div>
     `;
     document.getElementById('umGoActivateBtn')?.addEventListener('click', () => renderAuthView('activate', ''));
-    document.getElementById('umGoResetBtn')?.addEventListener('click', () => renderAuthView('reset', ''));
+    document.getElementById('umGoResetBtn')?.addEventListener('click', () => {
+      const emailInput = document.querySelector('#umLoginForm input[name="email"]');
+      if (emailInput && emailInput.value.trim()) {
+        umState.prefillEmail = emailInput.value.trim();
+      }
+      renderAuthView('reset', '');
+    });
     document.getElementById('umLoginForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -442,14 +463,31 @@
       try {
         const res = await api('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }),
+          body: JSON.stringify({ email: fd.get('email'), identifier: fd.get('email'), password: fd.get('password') }),
         });
+        if (res.token) {
+          localStorage.setItem('ayush_crm_token', res.token);
+          sessionStorage.setItem('ayush_crm_token', res.token);
+        }
+        if (res.user) {
+          localStorage.setItem('ayush_crm_user', JSON.stringify(res.user));
+          sessionStorage.setItem('ayush_crm_user', JSON.stringify(res.user));
+        }
         umState.prefillEmail = '';
         umState.toastFn(res.message);
         await refreshAuthStatus();
         await rerenderActiveContainer();
       } catch (err) {
-        alertBox.innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
+        alertBox.innerHTML = `
+          <div class="um-alert um-alert-error" style="display:flex;flex-direction:column;gap:6px;">
+            <div>${esc(err.message)}</div>
+            ${err.message.toLowerCase().includes('pending') ? `
+              <div style="font-size:12px;color:#475569;">
+                If you recently created this account with a password, ensure your password is correct and click <strong>Sign In</strong> to activate it.
+              </div>
+            ` : ''}
+          </div>
+        `;
       }
     });
   }
@@ -718,10 +756,12 @@
           </select>
           <select id="umFilterDept">
             <option value="">All Departments</option>
+            <option value="unassigned" ${q.department_id === 'unassigned' ? 'selected' : ''}>Unassigned</option>
             ${umState.departments.map(d => `<option value="${d.id}" ${String(q.department_id) === String(d.id) ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
           </select>
           <select id="umFilterTeam">
             <option value="">All Teams</option>
+            <option value="unassigned" ${q.team_id === 'unassigned' ? 'selected' : ''}>No Team</option>
             ${umState.teams.map(t => `<option value="${t.id}" ${String(q.team_id) === String(t.id) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
           </select>
           <select id="umFilterStatus">
@@ -1064,8 +1104,8 @@
           <div class="form-group">
             <label>Account Status</label>
             <select name="status">
-              <option value="Active" ${u.status === 'Active' ? 'selected' : ''}>Active</option>
-              <option value="Pending" ${(!isEdit || u.status === 'Pending') ? 'selected' : ''}>Pending (Invitation)</option>
+              <option value="Active" ${(!isEdit || u.status === 'Active') ? 'selected' : ''}>Active (Immediate Sign In)</option>
+              <option value="Pending" ${(isEdit && u.status === 'Pending') ? 'selected' : ''}>Pending (Require Activation Link)</option>
               <option value="Inactive" ${u.status === 'Inactive' ? 'selected' : ''}>Inactive</option>
             </select>
           </div>
@@ -1153,7 +1193,16 @@
         umState.toastFn(res.message);
         await rerenderActiveContainer();
       } catch (err) {
-        alertBox.innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
+        alertBox.innerHTML = `
+          <div class="um-alert um-alert-error" style="display:flex;flex-direction:column;gap:6px;">
+            <div>${esc(err.message)}</div>
+            ${err.message.toLowerCase().includes('pending') ? `
+              <div style="font-size:12px;color:#475569;">
+                If you recently created this account with a password, ensure your password is correct and click <strong>Sign In</strong> to activate it.
+              </div>
+            ` : ''}
+          </div>
+        `;
       }
     });
   }
@@ -2294,19 +2343,22 @@
     },
     checkViewAccess(viewKey, containerEl) {
       if (!umState.authenticated || !umState.user) return true;
-      if (viewKey === 'user-management') return true;
+      if (viewKey === 'user-management' || viewKey === 'login') return true;
       const mod = VIEW_TO_MODULE[viewKey];
       if (!mod) return true;
       if (can(mod, 'view')) return true;
       if (containerEl) {
         containerEl.innerHTML = `
-          <div class="panel-card">
-            <div class="panel-header">
-              <div class="panel-title"><h2>Access Restricted (403)</h2></div>
-              <button type="button" class="btn btn-outline" id="umDeniedSignOutBtn">Sign Out (${esc(umState.user.full_name)})</button>
+          <div class="panel-card" style="margin:20px;padding:24px;border-radius:12px;background:#fff;border:1px solid #fee2e2;">
+            <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+              <div class="panel-title"><h2 style="color:#b91c1c;font-size:18px;">Access Restricted (403)</h2></div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-primary" onclick="window.location.hash='#dashboard'">Return to Dashboard</button>
+                <button type="button" class="btn btn-outline" id="umDeniedSignOutBtn">Sign Out (${esc(umState.user.full_name)})</button>
+              </div>
             </div>
-            <div class="um-alert um-alert-error">
-              Your role (<strong>${esc(umState.user.role_name)}</strong>) does not have <strong>View</strong> permission for the <strong>${esc(mod)}</strong> module.
+            <div class="um-alert um-alert-error" style="background:#fef2f2;border:1px solid #fecaca;padding:12px 16px;border-radius:8px;color:#991b1b;">
+              Your current role (<strong>${esc(umState.user.role_name || 'Staff')}</strong>) does not have <strong>View</strong> permission for the <strong>${esc(mod.replace(/_/g, ' '))}</strong> module. Contact your Administrator to adjust role permissions.
             </div>
           </div>
         `;

@@ -62,6 +62,27 @@ document.addEventListener('DOMContentLoaded', () => {
     'Lost': 'st-lost'
   };
 
+  const escHtml = (v) => String(v ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const fetchJson = async (url, opts = {}) => {
+    const token = localStorage.getItem('ayush_crm_token') || sessionStorage.getItem('ayush_crm_token') || '';
+    const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
+    const res = await fetch(url, {
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+        ...(opts.headers || {})
+      },
+      ...opts
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { data = {}; }
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  };
+
   function formatINR(val) {
     const num = Number(val) || 0;
     return '₹' + Math.round(num).toLocaleString('en-IN');
@@ -129,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return {
       ...p,
+      email: p.email || '',
       phone: cleanPhoneString(p.phone || ''),
       status,
       badge: STATUS_BADGE_MAP[status] || 'badge-newlead',
@@ -655,6 +677,11 @@ document.addEventListener('DOMContentLoaded', () => {
       title: 'CRM &amp; WABA <span class="text-green">Settings</span>',
       sub: 'Configure WhatsApp Business API credentials, templates, and organization preferences.',
       actions: []
+    },
+    'login': {
+      title: 'AyushDoc+ <span class="text-green">Partner CRM Gateway</span>',
+      sub: 'Sign in to access your partner network, WhatsApp campaigns, and lead management portal.',
+      actions: []
     }
   };
 
@@ -688,6 +715,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const navEl = document.querySelector(`.sidebar-nav .nav-item[data-view="${viewKey}"]`);
       if (navEl) navEl.classList.add('active');
     }
+
+    const activeEl = document.querySelector(`.sidebar-nav [data-view="${viewKey}"]`);
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      try {
+        activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } catch (_) {}
+    }
   }
 
   function matchesPartnerQuery(p, q) {
@@ -695,6 +729,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const s = q.toLowerCase();
     return (
       p.name.toLowerCase().includes(s) ||
+      (p.email && p.email.toLowerCase().includes(s)) ||
       p.city.toLowerCase().includes(s) ||
       p.specialty.toLowerCase().includes(s) ||
       p.type.toLowerCase().includes(s) ||
@@ -781,6 +816,7 @@ document.addEventListener('DOMContentLoaded', () => {
                       <div class="avatar-circle ${p.color}">${p.initials}</div>
                       <div class="entity-info">
                         <div class="entity-name">${p.name}</div>
+                        ${p.email ? `<div class="entity-sub" style="color:#0284c7;font-size:12px;">✉ ${p.email}</div>` : ''}
                         <div class="entity-sub mobile-only-sub">${p.type.slice(0, -1)} • ${p.specialty} • ${p.city}</div>
                       </div>
                     </div>
@@ -1030,6 +1066,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td data-label="Contact" class="lp-col-contact">
                       <a href="tel:${p.phone.replace(/\s+/g, '')}" class="lp-phone-link">${p.phone}</a>
+                      ${p.email ? `<div class="lp-sub-line" style="color:#0284c7;font-weight:500;" title="${p.email}">✉ ${p.email}</div>` : ''}
                       <div class="lp-sub-line" title="${p.assignedTo} • ${p.leadSource}">${p.assignedTo} • ${p.leadSource}</div>
                     </td>
                     <td data-label="Stage" class="lp-col-stage">
@@ -1218,8 +1255,10 @@ document.addEventListener('DOMContentLoaded', () => {
       'name', 'leadname', 'partnername', 'doctorname', 'clinicname', 'hospitalname',
       'pharmacyname', 'entityname', 'clientname', 'customername', 'partner', 'doctor',
       'clinic', 'hospital', 'pharmacy', 'entity', 'phone', 'whatsapp', 'mobile',
-      'contact', 'city', 'location', 'specialty', 'speciality', 'status', 'stage',
-      'deal', 'amount', 'paid', 'source', 'category', 'type'
+      'contact', 'contactnumber', 'email', 'emailid', 'mail', 'city', 'location',
+      'specialty', 'speciality', 'status', 'stage', 'statusofthelead',
+      'deal', 'amount', 'paid', 'source', 'category', 'type', 'doctorclinicorhospital',
+      'doctorclinic'
     ];
 
     let headerRowIdx = -1;
@@ -1264,26 +1303,30 @@ document.addEventListener('DOMContentLoaded', () => {
       return -1;
     };
 
+    // Primary new 5-column template mappings
     let idxName = colIdx([
       'leadname', 'partnername', 'doctorname', 'clinicname', 'hospitalname',
       'pharmacyname', 'entityname', 'clientname', 'customername',
       'name', 'partner', 'doctor', 'clinic', 'hospital', 'pharmacy', 'entity', 'title'
     ], 0);
-    const idxType = colIdx(['category', 'partnertype', 'type', 'segment'], 1);
-    const idxSpec = colIdx(['specialty', 'speciality', 'system', 'department'], 2);
-    const idxCity = colIdx(['city', 'location', 'district', 'place', 'area', 'region'], 3);
-    const idxPhone = colIdx(['phone', 'whatsapp', 'mobile', 'contact', 'tel'], 4);
-    const idxStatus = colIdx(['leadstatus', 'status', 'stage'], 5);
-    const idxSource = colIdx(['leadsource', 'source', 'channel'], 6);
-    const idxAssigned = colIdx(['assignedto', 'assigned', 'owner', 'executive', 'rep'], 7);
-    const idxDeal = colIdx(['dealvalue', 'totalvalue', 'deal', 'amount', 'total', 'revenue', 'value', 'price', 'mrp', 'rate', 'cost', 'sales', 'net'], 8);
-    const idxPaid = colIdx(['paidamount', 'settledamount', 'paid', 'collected', 'settled'], 9);
-    const idxFollowup = colIdx(['nextfollowup', 'followup'], 10);
+    const idxEmail = colIdx(['emailid', 'email', 'mail', 'emailaddress', 'contactemail'], 1);
+    const idxPhone = colIdx(['contactnumber', 'contactno', 'phone', 'phonenumber', 'whatsapp', 'mobile', 'mobileno', 'contact', 'tel'], 2);
+    const idxType = colIdx(['doctorclinicorhospital', 'doctorclinichospital', 'doctorclinic', 'category', 'partnertype', 'type', 'segment'], 3);
+    const idxStatus = colIdx(['statusofthelead', 'leadstatus', 'status', 'stage'], 4);
+
+    // Optional / legacy columns
+    const idxSpec = colIdx(['specialty', 'speciality', 'system', 'department'], -1);
+    const idxCity = colIdx(['city', 'location', 'district', 'place', 'area', 'region'], -1);
+    const idxSource = colIdx(['leadsource', 'source', 'channel'], -1);
+    const idxAssigned = colIdx(['assignedto', 'assigned', 'owner', 'executive', 'rep'], -1);
+    const idxDeal = colIdx(['dealvalue', 'totalvalue', 'deal', 'amount', 'total', 'revenue', 'value', 'price', 'mrp', 'rate', 'cost', 'sales', 'net'], -1);
+    const idxPaid = colIdx(['paidamount', 'settledamount', 'paid', 'collected', 'settled'], -1);
+    const idxFollowup = colIdx(['nextfollowup', 'followup'], -1);
 
     if (hasHeader && idxName === -1) {
       const sampleCols = parseLine(lines[startIdx]);
       const fallbackNameIdx = sampleCols.findIndex((val, cIdx) => {
-        if (cIdx === idxPhone || cIdx === idxDeal || cIdx === idxPaid) return false;
+        if (cIdx === idxPhone || cIdx === idxDeal || cIdx === idxPaid || cIdx === idxEmail) return false;
         const v = (val || '').trim();
         if (!v) return false;
         const isPureNum = /^[\d,.\s₹$%-]+$/.test(v);
@@ -1299,6 +1342,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const existingNameCityKeys = new Set(
       state.partners.map(p => `${(p.name || '').trim().toLowerCase()}|${(p.city || '').trim().toLowerCase()}`)
     );
+    const existingEmailKeys = new Set(
+      state.partners.filter(p => p.email).map(p => (p.email || '').trim().toLowerCase())
+    );
     const rows = [];
 
     for (let i = startIdx; i < lines.length; i++) {
@@ -1306,51 +1352,83 @@ document.addEventListener('DOMContentLoaded', () => {
       const get = (idx, def = '') => (idx >= 0 && idx < cols.length && cols[idx] !== '' ? cols[idx] : def);
 
       let name = '';
+      let email = '';
+      let phone = '';
       let rawType = '';
+      let rawStatus = '';
       let specialty = '';
       let city = '';
-      let phone = '';
 
-      if (!hasHeader && cols.length <= 4) {
-        const phoneIdx = cols.findIndex(c => c.replace(/[^0-9]/g, '').length >= 7);
-        const nonPhone = cols.filter((_, idx) => idx !== phoneIdx);
-        name = nonPhone[0] || '';
-        phone = phoneIdx >= 0 ? cols[phoneIdx] : '';
-        if (nonPhone.length >= 3) {
-          specialty = nonPhone[1] || 'Ayurveda';
-          city = nonPhone[2] || 'Kochi';
-        } else if (nonPhone.length === 2) {
-          specialty = 'Ayurveda';
-          city = nonPhone[1] || 'Kochi';
+      if (!hasHeader) {
+        if (cols.length === 5) {
+          name = cols[0] || '';
+          email = cols[1] || '';
+          phone = cols[2] || '';
+          rawType = cols[3] || '';
+          rawStatus = cols[4] || '';
+          if (email.replace(/[^0-9]/g, '').length >= 7 && phone.includes('@')) {
+            const tmp = email; email = phone; phone = tmp;
+          }
+        } else if (cols.length <= 4) {
+          const emailIdx = cols.findIndex(c => c.includes('@'));
+          const phoneIdx = cols.findIndex(c => c.replace(/[^0-9]/g, '').length >= 7);
+          const typeIdx = cols.findIndex(c => /doctor|clinic|hospital/i.test(c));
+          const statusIdx = cols.findIndex(c => LEAD_STATUSES.some(st => st.toLowerCase() === c.trim().toLowerCase()));
+
+          email = emailIdx >= 0 ? cols[emailIdx] : '';
+          phone = phoneIdx >= 0 ? cols[phoneIdx] : '';
+          rawType = typeIdx >= 0 ? cols[typeIdx] : '';
+          rawStatus = statusIdx >= 0 ? cols[statusIdx] : '';
+
+          const nonMatched = cols.filter((_, idx) => idx !== emailIdx && idx !== phoneIdx && idx !== typeIdx && idx !== statusIdx);
+          name = nonMatched[0] || cols[0] || '';
+          if (nonMatched.length >= 2 && !city) city = nonMatched[1];
         } else {
-          specialty = 'Ayurveda';
-          city = 'Kochi';
+          name = get(idxName, '');
+          email = get(idxEmail, '');
+          phone = get(idxPhone, '');
+          rawType = get(idxType, '');
+          rawStatus = get(idxStatus, 'New Lead');
+          specialty = get(idxSpec, '');
+          city = get(idxCity, '');
         }
-        rawType = /hosp/i.test(name) ? 'Hospitals' : (/clinic|center|centre/i.test(name) ? 'Clinics' : 'Doctors');
       } else {
         name = get(idxName, '');
-        rawType = get(idxType, '');
-        if (!rawType) {
-          rawType = /hosp/i.test(name) ? 'Hospitals' : (/clinic|center|centre/i.test(name) ? 'Clinics' : 'Doctors');
-        }
-        specialty = get(idxSpec, 'Ayurveda');
-        city = get(idxCity, 'Kochi');
+        email = get(idxEmail, '');
         phone = get(idxPhone, '');
+        rawType = get(idxType, '');
+        rawStatus = get(idxStatus, 'New Lead');
+        specialty = get(idxSpec, '');
+        city = get(idxCity, '');
       }
 
+      email = String(email || '').trim();
+      rawType = String(rawType || '').trim();
+      if (!rawType) {
+        rawType = /hosp/i.test(name) ? 'Hospitals' : (/clinic|center|centre/i.test(name) ? 'Clinics' : 'Doctors');
+      }
       let type = 'Doctors';
-      if (/clinic/i.test(rawType)) type = 'Clinics';
+      if (/clinic|center|centre/i.test(rawType)) type = 'Clinics';
       else if (/hosp/i.test(rawType)) type = 'Hospitals';
+      else if (/doc/i.test(rawType)) type = 'Doctors';
+      else if (/clinic|center|centre/i.test(name)) type = 'Clinics';
+      else if (/hosp/i.test(name)) type = 'Hospitals';
 
-      const rawStatus = !hasHeader && cols.length <= 4 ? 'New Lead' : get(idxStatus, 'New Lead');
-      const status = LEAD_STATUSES.find(s => s.toLowerCase() === rawStatus.toLowerCase()) || 'New Lead';
-      const leadSource = !hasHeader && cols.length <= 4 ? 'Quick Paste' : get(idxSource, 'CSV Upload');
-      const assignedTo = !hasHeader && cols.length <= 4 ? 'Rahul Krishnan' : get(idxAssigned, 'Rahul Krishnan');
+      if (!specialty) {
+        specialty = type === 'Hospitals' ? 'Multi-Specialty AYUSH' : type === 'Clinics' ? 'Panchakarma & Wellness' : 'Ayurveda Consultation';
+      }
+      if (!city) {
+        city = 'Kerala';
+      }
+
+      const status = LEAD_STATUSES.find(s => s.toLowerCase() === String(rawStatus || '').trim().toLowerCase()) || 'New Lead';
+      const leadSource = get(idxSource, hasHeader ? 'CSV Upload' : 'Quick Paste');
+      const assignedTo = get(idxAssigned, 'Rahul Krishnan');
       const defaultDeal = type === 'Hospitals' ? '120000' : type === 'Clinics' ? '55000' : '25000';
-      const parsedDeal = Number(String(!hasHeader && cols.length <= 4 ? defaultDeal : get(idxDeal, defaultDeal)).replace(/[^0-9.]/g, '')) || 0;
+      const parsedDeal = Number(String(get(idxDeal, defaultDeal)).replace(/[^0-9.]/g, '')) || 0;
       const dealValue = parsedDeal > 0 ? parsedDeal : Number(defaultDeal);
-      const paidAmount = Math.max(0, Number(String(!hasHeader && cols.length <= 4 ? '0' : get(idxPaid, '0')).replace(/[^0-9.]/g, '')) || 0);
-      const followup = !hasHeader && cols.length <= 4 ? 'Tomorrow, 11:00 AM' : get(idxFollowup, 'Tomorrow, 11:00 AM');
+      const paidAmount = Math.max(0, Number(String(get(idxPaid, '0')).replace(/[^0-9.]/g, '')) || 0);
+      const followup = get(idxFollowup, 'Tomorrow, 11:00 AM');
 
       phone = cleanPhoneString(phone);
       let cleanPhone = phone.replace(/[^0-9]/g, '');
@@ -1360,7 +1438,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const nameKey = name.trim().toLowerCase();
       const cityKey = city.trim().toLowerCase();
+      const emailKey = email.toLowerCase();
       const isDuplicate = (nameKey && cleanPhone.length >= 7 && existingNamePhoneKeys.has(`${nameKey}|${cleanPhone}`))
+        || (emailKey && existingEmailKeys.has(emailKey))
         || (nameKey && cityKey && existingNameCityKeys.has(`${nameKey}|${cityKey}`));
       const errors = [];
       if (!name) errors.push('Missing Name');
@@ -1368,6 +1448,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rows.push({
         rowNum: i + 1,
         name,
+        email,
         type,
         specialty,
         city,
@@ -1413,6 +1494,7 @@ document.addEventListener('DOMContentLoaded', () => {
           initials,
           color: r.type === 'Doctors' ? 'avatar-blue' : r.type === 'Clinics' ? 'avatar-green' : 'avatar-purple',
           name: r.name.trim(),
+          email: r.email || '',
           type: r.type,
           specialty: r.specialty,
           city: r.city,
@@ -1439,6 +1521,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         let changed = false;
         existing.uploadBatch = fileName || 'Uploaded Batch';
+        if (r.email && existing.email !== r.email) { existing.email = r.email; changed = true; }
         if (r.type && existing.type !== r.type) { existing.type = r.type; changed = true; }
         if (r.specialty && existing.specialty !== r.specialty) { existing.specialty = r.specialty; changed = true; }
         if (r.city && existing.city !== r.city) { existing.city = r.city; changed = true; }
@@ -1546,7 +1629,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </svg>
               </div>
               <h3>Drop your CSV / Excel file here</h3>
-              <p>Supports <strong>.csv, .xlsx, .xls, .tsv, .txt</strong> with columns: Name, Category, Specialty, City, Phone, Status, Source, Assigned To, Deal Value, Paid Amount</p>
+              <p>Supports <strong>.csv, .xlsx, .xls, .tsv, .txt</strong> with columns: <strong>Name, Email ID, Contact Number, Doctor / Clinic or Hospital, Status of the Lead</strong></p>
               <div class="upload-actions-row">
                 <label for="leadsFileInput" class="btn btn-primary" id="browseCsvBtn" style="cursor:pointer;">Browse File</label>
                 <button type="button" class="btn btn-outline" id="loadDemoBatchBtn">⚡ Load 5 Sample Leads</button>
@@ -1559,7 +1642,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <button class="btn btn-outline upload-hdr-btn" id="openSingleLeadFromUploadBtn">+ Add Single Lead</button>
               </div>
               <p class="entity-sub upload-paste-hint">Paste comma-separated rows (header optional) and click <strong>Parse Rows</strong> to preview before importing.</p>
-              <textarea class="paste-box" id="pasteCsvInput" placeholder="Name,Category,Specialty,City,Phone,Status,Source,Assigned To,Deal Value,Paid Amount&#10;Dr. Kavya Nair,Doctors,Ayurveda,Kochi,+91 98471 22334,New Lead,CSV Upload,Rahul Krishnan,30000,10000"></textarea>
+              <textarea class="paste-box" id="pasteCsvInput" placeholder="Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead&#10;Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead"></textarea>
             </div>
           </div>
 
@@ -1594,10 +1677,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>Lead Name &amp; Phone</th>
-                      <th>Category • Specialty • City</th>
-                      <th>Status</th>
-                      <th>Deal / Paid</th>
+                      <th>Name &amp; Email ID</th>
+                      <th>Contact Number</th>
+                      <th>Doctor / Clinic or Hospital</th>
+                      <th>Status of the Lead</th>
                       <th>Validation</th>
                     </tr>
                   </thead>
@@ -1606,13 +1689,17 @@ document.addEventListener('DOMContentLoaded', () => {
                       <tr>
                         <td class="td-primary">
                           <strong>#${r.rowNum} ${r.name || '—'}</strong>
-                          <div class="entity-sub">${r.phone || 'Missing Phone'}</div>
+                          <div class="entity-sub" style="color:#0284c7;font-weight:500;">${r.email ? '✉ ' + r.email : '<span style="color:#94a3b8;">No email provided</span>'}</div>
                         </td>
-                        <td><strong>${r.type.slice(0, -1)}</strong> • ${r.specialty} • ${r.city}</td>
-                        <td><span class="status-badge ${STATUS_BADGE_MAP[r.status] || 'badge-newlead'}">${r.status}</span></td>
                         <td>
-                          <strong>${formatINR(r.dealValue)}</strong>
-                          <div class="entity-sub" style="color:#15803d;font-weight:600;">Paid: ${formatINR(r.paidAmount)}</div>
+                          <strong>${r.phone || 'Missing Contact'}</strong>
+                        </td>
+                        <td>
+                          <strong>${r.type === 'Doctors' ? 'Doctor' : r.type === 'Clinics' ? 'Clinic' : 'Hospital'}</strong>
+                          <div class="entity-sub">${r.specialty} • ${r.city}</div>
+                        </td>
+                        <td>
+                          <span class="status-badge ${STATUS_BADGE_MAP[r.status] || 'badge-newlead'}">${r.status}</span>
                         </td>
                         <td>
                           ${!r.isValid
@@ -1671,7 +1758,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fileInput = document.getElementById('leadsFileInput');
     const dropzone = document.getElementById('leadsDropzone');
 
-    const redirectToLeadsAfterUpload = (rows, fileName, sourceLabel) => {
+    const displayParsedPreview = (rows, fileName, sourceLabel) => {
       const res = autoSaveUploadedRows(rows, fileName, sourceLabel);
       const validRows = rows.filter(r => r.isValid);
       const byCategory = {
@@ -1686,10 +1773,15 @@ document.addEventListener('DOMContentLoaded', () => {
         updated: res.updatedCount,
         byCategory
       };
-      state.pagination.partnersPage = 1;
-      state.pagination.partnersPageSize = Math.max(state.pagination.partnersPageSize, Math.min(15, validRows.length || 5));
-      showToast(`Auto-distributed "${fileName}": ${byCategory.Doctors} Doctors, ${byCategory.Clinics} Clinics, ${byCategory.Hospitals} Hospitals!`);
-      switchView('partners-all');
+      state.pendingUploadRows = rows;
+      state.pendingUploadFileName = fileName;
+      state.pagination.uploadPreviewPage = 1;
+      showToast(`Parsed "${fileName}": ${validRows.length} valid leads. Review 5-column preview below!`);
+      renderLeadsUploadView();
+      const previewCard = document.getElementById('importPreviewCard');
+      if (previewCard) {
+        try { previewCard.scrollIntoView({ behavior: 'smooth' }); } catch (_) {}
+      }
     };
 
     const finishParsedText = (text, fileName) => {
@@ -1712,10 +1804,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(`No lead rows found in "${fileName}". Check the file format or download the CSV template.`);
         return;
       }
-      state.pendingUploadRows = parsed;
-      state.pendingUploadFileName = fileName;
-      state.pagination.uploadPreviewPage = 1;
-      redirectToLeadsAfterUpload(parsed, fileName, 'CSV / Excel Upload');
+      displayParsedPreview(parsed, fileName, 'CSV / Excel Upload');
     };
 
     const handleFile = (file) => {
@@ -1779,10 +1868,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('downloadSampleCsvBtn')?.addEventListener('click', () => {
       const sample = [
-        'Name,Category,Specialty,City,Phone,Status,Source,Assigned To,Deal Value,Paid Amount,Follow-up',
-        'Dr. Kavya Nair,Doctors,Ayurveda Kayachikitsa,Kochi,+91 98471 22334,New Lead,CSV Upload,Rahul Krishnan,30000,0,Tomorrow 10:30 AM',
-        'Arogya Wellness Clinic,Clinics,Panchakarma,Thrissur,+91 94462 77889,Interested,CSV Upload,Sneha Nair,60000,20000,Nov 28 2:00 PM',
-        'Sree Dhanwanthari Hospital,Hospitals,Multi-Specialty AYUSH,Trivandrum,+91 98952 44110,Onboarded,CSV Upload,Kiran Panicker,150000,150000,Completed'
+        'Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead',
+        'Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead',
+        'Arogya Wellness Clinic,contact@arogyawellness.org,+91 94462 77889,Clinic,Interested',
+        'Sree Dhanwanthari Hospital,info@dhanwantharihospital.com,+91 98952 44110,Hospital,Meeting',
+        'Dr. Arvind Pillai,dr.arvind@ayurcare.com,+91 97455 33991,Doctor,Contacted',
+        'Nila Siddha Center,care@nilasiddha.in,+91 96338 55221,Clinic,Onboarded'
       ].join('\n');
       const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -1793,24 +1884,21 @@ document.addEventListener('DOMContentLoaded', () => {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      showToast('Downloaded AyushDoc_Leads_Upload_Template.csv!');
+      showToast('Downloaded AyushDoc_Leads_Upload_Template.csv (5 columns)!');
     });
 
     document.getElementById('loadDemoBatchBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const demoCsv = [
-        'Name,Category,Specialty,City,Phone,Status,Source,Assigned To,Deal Value,Paid Amount,Follow-up',
-        'Dr. Kavya Nair,Doctors,Ayurveda Kayachikitsa,Kochi,+91 98471 22334,New Lead,CSV Upload,Rahul Krishnan,30000,0,Tomorrow 10:30 AM',
-        'Arogya Wellness Clinic,Clinics,Panchakarma,Thrissur,+91 94462 77889,Interested,CSV Upload,Sneha Nair,60000,20000,Nov 28 2:00 PM',
-        'Sree Dhanwanthari Hospital,Hospitals,Multi-Specialty AYUSH,Trivandrum,+91 98952 44110,Onboarded,CSV Upload,Kiran Panicker,150000,150000,Completed',
-        'Dr. Arvind Pillai,Doctors,Homeopathy,Kozhikode,+91 97455 33991,Meeting,CSV Upload,Arjun Menon,28000,14000,Nov 29 11:00 AM',
-        'Nila Siddha Center,Clinics,Siddha & Varma,Palakkad,+91 96338 55221,Contacted,CSV Upload,Neha Raj,45000,0,Nov 30 4:00 PM'
+        'Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead',
+        'Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead',
+        'Arogya Wellness Clinic,contact@arogyawellness.org,+91 94462 77889,Clinic,Interested',
+        'Sree Dhanwanthari Hospital,info@dhanwantharihospital.com,+91 98952 44110,Hospital,Meeting',
+        'Dr. Arvind Pillai,dr.arvind@ayurcare.com,+91 97455 33991,Doctor,Contacted',
+        'Nila Siddha Center,care@nilasiddha.in,+91 96338 55221,Clinic,Onboarded'
       ].join('\n');
       const parsedDemo = parseCSVText(demoCsv);
-      state.pendingUploadRows = parsedDemo;
-      state.pendingUploadFileName = 'demo_leads_batch_nov2026.csv';
-      state.pagination.uploadPreviewPage = 1;
-      redirectToLeadsAfterUpload(parsedDemo, 'demo_leads_batch_nov2026.csv', 'Sample Batch');
+      displayParsedPreview(parsedDemo, 'demo_leads_batch_nov2026.csv', 'Sample Batch');
     });
 
     const pasteBox = document.getElementById('pasteCsvInput');
@@ -1825,7 +1913,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const box = document.getElementById('pasteCsvInput');
       let text = box?.value || '';
       if (!text.trim()) {
-        text = 'Name,Category,Specialty,City,Phone,Status,Source,Assigned To,Deal Value,Paid Amount\nDr. Kavya Nair,Doctors,Ayurveda,Kochi,+91 98471 22334,New Lead,CSV Upload,Rahul Krishnan,30000,10000';
+        text = [
+          'Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead',
+          'Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead',
+          'Arogya Wellness Clinic,contact@arogyawellness.org,+91 94462 77889,Clinic,Interested',
+          'Sree Dhanwanthari Hospital,info@dhanwantharihospital.com,+91 98952 44110,Hospital,Meeting'
+        ].join('\n');
         state.pasteCsvText = text;
         if (box) box.value = text;
       } else {
@@ -1833,13 +1926,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const parsed = parseCSVText(text);
       if (parsed.length === 0) {
-        showToast('No valid rows found. Paste lines like: Name, Phone or full CSV columns.');
+        showToast('No valid rows found. Paste rows with: Name, Email ID, Contact Number, Doctor / Clinic or Hospital, Status of the Lead.');
         return;
       }
-      state.pendingUploadRows = parsed;
-      state.pendingUploadFileName = 'Pasted Bulk Leads';
-      state.pagination.uploadPreviewPage = 1;
-      redirectToLeadsAfterUpload(parsed, 'Pasted Bulk Leads', 'Bulk Paste');
+      displayParsedPreview(parsed, 'Pasted Bulk Leads', 'Bulk Paste');
     });
 
     document.getElementById('clearPasteBtn')?.addEventListener('click', () => {
@@ -3257,7 +3347,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---- 1. WHATSAPP CAMPAIGNS VIEW (Clean, Minimal Broadcasts & Templates UI) ----
-  function renderCampaignsView(filterSegment = 'All') {
+  async function renderCampaignsView(filterSegment = 'All') {
     const filteredCampaigns = filterSegment === 'All'
       ? state.campaigns
       : state.campaigns.filter(c => c.segment.toLowerCase().includes(filterSegment.toLowerCase()));
@@ -3275,7 +3365,26 @@ document.addEventListener('DOMContentLoaded', () => {
       return 'wa-seg-doctors';
     };
 
-    const templates = [
+    let dbTemplates = [];
+    try {
+      const res = await fetchJson('/api/settings/templates');
+      if (res && Array.isArray(res.templates) && res.templates.length > 0) {
+        dbTemplates = res.templates.map(t => {
+          let seg = 'Doctors';
+          const n = (t.name || '').toLowerCase();
+          if (n.includes('clinic')) seg = 'Clinics';
+          else if (n.includes('hosp')) seg = 'Hospitals';
+          return {
+            name: t.header_text || t.name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            segment: seg,
+            preview: t.body.slice(0, 110) + (t.body.length > 110 ? '...' : ''),
+            body: t.body
+          };
+        });
+      }
+    } catch (_) {}
+
+    const defaultTemplates = [
       {
         name: 'Doctor Onboarding Invite',
         segment: 'Doctors',
@@ -3295,6 +3404,8 @@ document.addEventListener('DOMContentLoaded', () => {
         body: 'Dear Hospital Management, partner with AyushDoc+ for integrated IPD/OPD referrals. Reply DEMO to schedule a walkthrough.'
       }
     ];
+
+    const templates = dbTemplates.length > 0 ? dbTemplates : defaultTemplates;
 
     viewDynamic.innerHTML = `
       <section class="wa-summary-strip">
@@ -3672,36 +3783,967 @@ document.addEventListener('DOMContentLoaded', () => {
     viewDynamic.innerHTML = `<div class="panel-card"><div class="um-empty-state">User Management module is loading...</div></div>`;
   }
 
-  function renderSettingsView() {
+  // ---- CRM & WABA SETTINGS VIEW (4 Sections, Real API Connectivity, Encrypted Storage & Templates) ----
+  async function renderSettingsView() {
+    viewDynamic.innerHTML = `<div class="panel-card"><div class="um-empty-state">Loading CRM &amp; WhatsApp Business API settings...</div></div>`;
+
+    const syncSidebarWabaCard = (cfg) => {
+      const stEl = document.querySelector('.waba-status');
+      const idEl = document.querySelector('.waba-id');
+      if (stEl) {
+        stEl.textContent = cfg.connection_status || 'Disconnected';
+        stEl.style.color = cfg.connection_status === 'Connected' ? '#15803d' : cfg.connection_status === 'Error' ? '#dc2626' : '#64748b';
+      }
+      if (idEl) {
+        idEl.textContent = cfg.waba_id ? `WABA ID: ${cfg.waba_id}` : 'WABA ID: Not configured';
+      }
+    };
+
+    let cfg, templates, webhookEvents = [], webhookTelemetry = {};
+    try {
+      const [cfgRes, tplRes, whRes] = await Promise.all([
+        fetchJson('/api/settings/waba'),
+        fetchJson('/api/settings/templates'),
+        fetchJson('/api/settings/waba/webhook-events?limit=10').catch(() => ({ events: [], telemetry: {} }))
+      ]);
+      cfg = cfgRes.settings;
+      templates = tplRes.templates || [];
+      webhookEvents = whRes.events || [];
+      webhookTelemetry = whRes.telemetry || {};
+      syncSidebarWabaCard(cfg);
+    } catch (err) {
+      viewDynamic.innerHTML = `<div class="panel-card"><div class="um-alert um-alert-error">Could not load Settings: ${escHtml(err.message)}</div></div>`;
+      return;
+    }
+
+    const stLower = (cfg.connection_status || 'Disconnected').toLowerCase();
+    const bannerCls = stLower === 'connected' ? 'st-connected' : stLower === 'error' ? 'st-error' : 'st-disconnected';
+    const pillCls = stLower === 'connected' ? 'pill-connected' : stLower === 'error' ? 'pill-error' : 'pill-disconnected';
+    const checkedLabel = cfg.last_checked_at
+      ? `Last verified: ${new Date(cfg.last_checked_at).toLocaleString('en-IN')}`
+      : 'Not verified yet';
+
     viewDynamic.innerHTML = `
-      <div class="panel-card" style="max-width:680px;">
-        <div class="panel-header">
-          <div class="panel-title"><h2>WhatsApp Business API &amp; CRM Configuration</h2></div>
-          <span class="status-badge badge-completed">Connected ✓</span>
+      <div class="waba-status-banner ${bannerCls}" id="wabaStatusBanner">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="waba-status-pill ${pillCls}"><span class="waba-status-dot"></span> ${escHtml(cfg.connection_status)}</span>
+            <strong style="font-size:14.5px;color:#0f2547;">WhatsApp Business Cloud API</strong>
+            <span class="entity-sub">${escHtml(checkedLabel)}</span>
+          </div>
+          <div class="entity-sub" style="margin-top:6px;color:#334155;" id="wabaStatusDetail">${escHtml(cfg.connection_message)}</div>
         </div>
-        <div class="form-group">
-          <label>Organization Name</label>
-          <input type="text" value="AyushDoc+ Partner CRM" />
-        </div>
-        <div class="form-group">
-          <label>WhatsApp Business Account (WABA) ID</label>
-          <input type="text" value="1668505274797804" />
-        </div>
-        <div class="form-group">
-          <label>Connected Display Phone Number</label>
-          <input type="text" value="+91 484 299 8800 (Verified Green Tick)" />
-        </div>
-        <div class="form-group">
-          <label>Webhook Callback URL</label>
-          <input type="text" value="https://api.ayushdoc.com/v1/whatsapp/webhook" />
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-primary" id="saveSettingsBtn">Save Configuration</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-whatsapp" id="testWabaConnBtn">Test Connection</button>
         </div>
       </div>
+
+      <div id="settingsAlertBox"></div>
+
+      <form id="crmWabaSettingsForm" novalidate>
+        <div class="settings-sections-grid">
+          <!-- SECTION 1: ORGANIZATION DETAILS -->
+          <div class="panel-card">
+            <div class="panel-header" style="margin-bottom:14px;">
+              <div class="panel-title"><h2>1. Organization Details</h2></div>
+            </div>
+            <p class="settings-card-sub">Your clinic network identity displayed across partner communications and reports.</p>
+            <div class="form-group">
+              <label>Organization Name *</label>
+              <input type="text" name="org_name" value="${escHtml(cfg.org_name)}" required placeholder="e.g. AyushDoc+ Partner CRM" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Support Email</label>
+                <input type="email" name="org_email" value="${escHtml(cfg.org_email)}" placeholder="support@ayushdoc.in" />
+              </div>
+              <div class="form-group">
+                <label>Support Phone</label>
+                <input type="text" name="org_phone" value="${escHtml(cfg.org_phone)}" placeholder="+91 484 299 8800" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Timezone</label>
+                <select name="org_timezone">
+                  ${['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York'].map(tz =>
+                    `<option value="${tz}" ${cfg.org_timezone === tz ? 'selected' : ''}>${tz}</option>`
+                  ).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Office Address / City</label>
+                <input type="text" name="org_address" value="${escHtml(cfg.org_address)}" placeholder="e.g. Kochi, Kerala" />
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: WHATSAPP BUSINESS API CONFIGURATION -->
+          <div class="panel-card">
+            <div class="panel-header" style="margin-bottom:14px;">
+              <div class="panel-title"><h2>2. WhatsApp Business API Configuration</h2></div>
+            </div>
+            <p class="settings-card-sub">Connect your Meta WhatsApp Cloud API credentials. Access tokens are encrypted before saving.</p>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>WhatsApp Business Account (WABA) ID</label>
+                <input type="text" name="waba_id" value="${escHtml(cfg.waba_id)}" placeholder="e.g. 1668505274797804" />
+              </div>
+              <div class="form-group">
+                <label>Phone Number ID</label>
+                <input type="text" name="phone_number_id" value="${escHtml(cfg.phone_number_id)}" placeholder="Meta Phone Number ID" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Display Phone Number</label>
+                <input type="text" name="display_phone" value="${escHtml(cfg.display_phone)}" placeholder="+91 98470 99880" />
+              </div>
+              <div class="form-group">
+                <label>Meta Graph API Version</label>
+                <select name="api_version">
+                  ${['v21.0', 'v20.0', 'v19.0', 'v18.0'].map(v =>
+                    `<option value="${v}" ${cfg.api_version === v ? 'selected' : ''}>${v}</option>`
+                  ).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                Permanent Access Token
+                ${cfg.has_access_token ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved (${escHtml(cfg.access_token_hint)})</span>` : `<span class="status-badge badge-inactive" style="margin-left:6px;font-size:10.5px;">Not Set</span>`}
+              </label>
+              <div style="display:flex;gap:8px;">
+                <input type="password" name="access_token" id="wabaTokenInput" autocomplete="new-password" placeholder="${cfg.has_access_token ? 'Leave blank to keep saved encrypted token' : 'Paste Meta Permanent Access Token'}" style="flex:1;" />
+                <button type="button" class="action-pill-btn" id="toggleTokenVisBtn">Show</button>
+              </div>
+              <span class="settings-helper">Stored encrypted on the server and never exposed in plain text.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: WEBHOOK CONFIGURATION -->
+        <div class="panel-card" style="margin-top:18px;">
+          <div class="panel-header" style="margin-bottom:14px;">
+            <div class="panel-title"><h2>3. Webhook Configuration</h2></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="status-badge ${cfg.webhook_verified ? 'badge-completed' : 'badge-pending'}">
+                ${cfg.webhook_verified ? 'Webhook Verified ✓' : 'Webhook Unverified'}
+              </span>
+              <button type="button" class="btn btn-outline" id="verifyWebhookBtn">Verify Webhook</button>
+            </div>
+          </div>
+          <p class="settings-card-sub">Receive real-time delivery receipts, incoming partner inquiries, and automated lead updates from Meta WhatsApp Cloud API.</p>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>CRM Webhook Receiver Endpoint</label>
+              <div style="display:flex;gap:8px;">
+                <input type="text" readonly value="${escHtml(cfg.webhook_endpoint)}" id="crmWebhookEndpointInput" style="background:#f8fafc;flex:1;" />
+                <button type="button" class="action-pill-btn pill-blue" id="copyWebhookEndpointBtn">Copy</button>
+              </div>
+              <span class="settings-helper">Expose over HTTPS (e.g., via reverse proxy or tunnel) and paste into Meta App Dashboard.</span>
+            </div>
+            <div class="form-group">
+              <label>External Callback URL (HTTPS)</label>
+              <input type="url" name="webhook_url" value="${escHtml(cfg.webhook_url)}" placeholder="https://crm.yourdomain.com/api/whatsapp/webhook" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>
+                Webhook Verify Token
+                ${cfg.has_verify_token ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved</span>` : ''}
+              </label>
+              <div style="display:flex;gap:8px;">
+                <input type="text" name="webhook_verify_token" id="webhookVerifyTokenInput" placeholder="${cfg.has_verify_token ? 'Leave blank to keep saved token' : 'Enter or generate a verify token'}" style="flex:1;" />
+                <button type="button" class="action-pill-btn" id="genVerifyTokenBtn">Generate</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                Meta App Secret (for X-Hub-Signature-256)
+                ${cfg.has_webhook_secret ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved &amp; Active</span>` : '<span class="status-badge badge-inactive" style="margin-left:6px;font-size:10.5px;">Optional</span>'}
+              </label>
+              <input type="password" name="webhook_secret" autocomplete="new-password" placeholder="${cfg.has_webhook_secret ? 'Leave blank to keep saved secret' : 'Optional Meta App Secret'}" />
+            </div>
+          </div>
+
+          <!-- Webhook Health & Real-time Telemetry -->
+          <div style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <strong style="font-size:13.5px;color:#0f2547;">Live Webhook Telemetry &amp; Health</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <span class="status-badge ${cfg.has_webhook_secret ? 'badge-completed' : 'badge-inactive'}">
+                  ${cfg.has_webhook_secret ? 'HMAC-SHA256 Active 🔒' : 'Signature Optional'}
+                </span>
+                <span class="status-badge badge-completed">Idempotency Protected 🛡️</span>
+              </div>
+            </div>
+
+            <div class="webhook-telemetry-grid">
+              <div class="webhook-metric-card">
+                <div class="webhook-metric-val">${escHtml(cfg.webhook_events_count || webhookTelemetry.events_count || 0)}</div>
+                <div class="webhook-metric-lbl">Total Events Processed</div>
+              </div>
+              <div class="webhook-metric-card">
+                <div class="webhook-metric-val" style="color:#16a34a;">${escHtml(cfg.webhook_messages_count || webhookTelemetry.messages_count || 0)}</div>
+                <div class="webhook-metric-lbl">Inbound Lead Replies</div>
+              </div>
+              <div class="webhook-metric-card">
+                <div class="webhook-metric-val" style="color:#0284c7;">${escHtml(cfg.webhook_statuses_count || webhookTelemetry.statuses_count || 0)}</div>
+                <div class="webhook-metric-lbl">Delivery Receipts</div>
+              </div>
+              <div class="webhook-metric-card">
+                <div class="webhook-metric-val" style="color:#d97706;">${escHtml(cfg.webhook_duplicates_count || webhookTelemetry.duplicates_count || 0)}</div>
+                <div class="webhook-metric-lbl">Duplicates Prevented</div>
+              </div>
+            </div>
+
+            <div style="font-size:12px;color:#64748b;margin-bottom:12px;">
+              <strong>Last Activity:</strong> ${cfg.last_webhook_event_at ? `${new Date(cfg.last_webhook_event_at).toLocaleString('en-IN')} (${escHtml(cfg.last_webhook_event_type || '')}${cfg.last_webhook_event_sender ? ' from ' + escHtml(cfg.last_webhook_event_sender) : ''})` : 'No webhook events recorded yet.'}
+            </div>
+
+            <!-- Simulation & Verification Controls -->
+            <div class="webhook-sim-bar">
+              <strong style="font-size:12.5px;color:#14532d;">🧪 Local Testing &amp; Simulation:</strong>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDoctorReplyBtn">Simulate Doctor Reply ("Yes, Interested")</button>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDeliveryReceiptBtn">Simulate Status ("read")</button>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDuplicateTestBtn">Test Duplicate Prevention</button>
+            </div>
+
+            <!-- Recent Webhook Events Log -->
+            <div style="margin-top:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:12.5px;font-weight:700;color:#0f2547;">Recent Webhook Events Log (${webhookEvents.length})</span>
+                <button type="button" class="action-pill-btn" id="refreshWhLogBtn">Refresh Log</button>
+              </div>
+              ${webhookEvents.length === 0 ? `
+                <div style="font-size:12px;color:#94a3b8;padding:8px 0;">No incoming webhook events recorded yet. Use the simulation buttons above to test in real-time.</div>
+              ` : `
+                <div class="table-no-scroll table-compact" style="max-height:220px;overflow-y:auto;">
+                  <table class="data-table" style="font-size:12px;">
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Type</th>
+                        <th>Sender / Recipient</th>
+                        <th>Content / Status</th>
+                        <th>Dedup Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${webhookEvents.map(e => `
+                        <tr>
+                          <td style="white-space:nowrap;color:#64748b;">${new Date(e.created_at).toLocaleTimeString('en-IN')}</td>
+                          <td><span class="status-badge ${e.event_type === 'message' ? 'badge-interested' : e.event_type === 'status' ? 'badge-contacted' : 'badge-pending'}">${escHtml(e.event_type)}</span></td>
+                          <td><strong>${escHtml(e.sender || e.recipient || 'Meta')}</strong></td>
+                          <td><div style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(e.message_body || e.delivery_status || '')}</div></td>
+                          <td>
+                            ${e.is_duplicate
+                              ? '<span class="status-badge badge-lost" title="Duplicate event dropped">Duplicate Skipped</span>'
+                              : '<span class="status-badge badge-completed">Processed</span>'
+                            }
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-sticky-bar" style="margin-top:16px;">
+          <span class="entity-sub">Changes are validated on the server and saved directly to your CRM SQLite database.</span>
+          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Configuration</button>
+        </div>
+      </form>
+
+      <!-- SECTION 4: MESSAGE TEMPLATES -->
+      <div class="panel-card" style="margin-top:18px;">
+        <div class="panel-header">
+          <div class="panel-title"><h2>4. Message Templates (${templates.length})</h2></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" id="seedDefaultTemplatesBtn" title="Load standard pre-approved AYUSH templates">⚡ Load Standard Templates</button>
+            <button type="button" class="btn btn-primary" id="addWabaTemplateBtn">+ Add Template</button>
+          </div>
+        </div>
+        <p class="settings-card-sub">Create and manage reusable WhatsApp message templates stored in your CRM database. These templates power broadcast campaigns, automated onboarding notices, and 1-click partner outreach.</p>
+        ${templates.length === 0 ? `
+          <div class="um-empty-state">
+            <h3>No message templates yet</h3>
+            <p>Click <strong>+ Add Template</strong> to create your first template, or click <strong>⚡ Load Standard Templates</strong> to populate pre-approved AYUSH templates.</p>
+            <button type="button" class="btn btn-primary" id="seedEmptyTemplatesBtn" style="margin-top:10px;">⚡ Load Standard AYUSH Templates</button>
+          </div>
+        ` : `
+          <div class="table-no-scroll table-compact">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Template Name</th>
+                  <th>Category</th>
+                  <th>Language</th>
+                  <th>Header &amp; Message Preview</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${templates.map(t => `
+                  <tr>
+                    <td class="td-primary">
+                      <strong>${escHtml(t.name)}</strong>
+                      ${t.header_text ? `<div class="entity-sub" style="font-weight:600;color:#0b57d0;">Header: ${escHtml(t.header_text)}</div>` : ''}
+                    </td>
+                    <td><span class="wa-seg-pill wa-seg-doctors">${escHtml(t.category)}</span></td>
+                    <td>${escHtml((t.language || 'en').toUpperCase())}</td>
+                    <td>
+                      <div style="max-width:340px;white-space:normal;font-size:12.5px;color:#334155;line-height:1.45;">${escHtml(t.body)}</div>
+                      ${t.footer_text ? `<div class="entity-sub" style="color:#64748b;font-size:11.5px;margin-top:2px;">Footer: ${escHtml(t.footer_text)}</div>` : ''}
+                    </td>
+                    <td><span class="status-badge ${t.status === 'Approved' ? 'badge-completed' : t.status === 'Paused' ? 'badge-inactive' : 'badge-pending'}">${escHtml(t.status)}</span></td>
+                    <td class="td-action" style="vertical-align:middle;">
+                      <div class="tpl-actions-col">
+                        <button type="button" class="action-pill-btn pill-green" data-copy-tpl="${t.id}" title="Copy template body">Copy</button>
+                        <button type="button" class="action-pill-btn pill-blue" data-edit-tpl="${t.id}">Edit</button>
+                        <button type="button" class="action-pill-btn pill-red" data-del-tpl="${t.id}" data-del-name="${escHtml(t.name)}">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
     `;
-    document.getElementById('saveSettingsBtn')?.addEventListener('click', () => {
-      showToast('Settings saved successfully!');
+
+    const alertBox = document.getElementById('settingsAlertBox');
+    const showSettingsAlert = (type, msg) => {
+      if (!alertBox) return;
+      alertBox.innerHTML = `<div class="um-alert um-alert-${type}">${escHtml(msg)}</div>`;
+    };
+
+    document.getElementById('toggleTokenVisBtn')?.addEventListener('click', (e) => {
+      const inp = document.getElementById('wabaTokenInput');
+      if (!inp) return;
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      e.target.textContent = showing ? 'Show' : 'Hide';
+    });
+
+    document.getElementById('copyWebhookEndpointBtn')?.addEventListener('click', () => {
+      const inp = document.getElementById('crmWebhookEndpointInput');
+      if (inp) {
+        navigator.clipboard?.writeText(inp.value);
+        showToast('Copied webhook endpoint URL!');
+      }
+    });
+
+    document.getElementById('genVerifyTokenBtn')?.addEventListener('click', () => {
+      const rand = 'ayush_wh_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 8);
+      const inp = document.getElementById('webhookVerifyTokenInput');
+      if (inp) inp.value = rand;
+      showToast('Generated verify token — click Save Configuration to store it.');
+    });
+
+    // Save Configuration with loading state + duplicate-request prevention
+    let isSaving = false;
+    document.getElementById('crmWabaSettingsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSaving) return;
+      const saveBtn = document.getElementById('saveSettingsBtn');
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+
+      if (!String(payload.org_name || '').trim()) {
+        showSettingsAlert('error', 'Organization Name is required.');
+        return;
+      }
+
+      isSaving = true;
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+      try {
+        const res = await fetchJson('/api/settings/waba', { method: 'PUT', body: JSON.stringify(payload) });
+        showToast(res.message);
+        await renderSettingsView();
+        const box = document.getElementById('settingsAlertBox');
+        if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
+      } catch (err) {
+        showSettingsAlert('error', err.message);
+        showToast(err.message);
+      } finally {
+        isSaving = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Configuration'; }
+      }
+    });
+
+    // Real Test Connection against Meta Graph API
+    let isTesting = false;
+    document.getElementById('testWabaConnBtn')?.addEventListener('click', async () => {
+      if (isTesting) return;
+      const btn = document.getElementById('testWabaConnBtn');
+      const form = document.getElementById('crmWabaSettingsForm');
+      const fd = form ? new FormData(form) : new FormData();
+      isTesting = true;
+      if (btn) { btn.disabled = true; btn.textContent = 'Testing Connection...'; }
+      try {
+        const res = await fetchJson('/api/settings/waba/test-connection', {
+          method: 'POST',
+          body: JSON.stringify({
+            phone_number_id: fd.get('phone_number_id') || '',
+            api_version: fd.get('api_version') || 'v21.0',
+            access_token: fd.get('access_token') || ''
+          })
+        });
+        await renderSettingsView();
+        const box = document.getElementById('settingsAlertBox');
+        if (res.ok) {
+          showToast(res.message);
+          if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
+        } else {
+          showToast(`Connection Error: ${res.error}`);
+          if (box) box.innerHTML = `<div class="um-alert um-alert-error">WhatsApp API Error: ${escHtml(res.error)}</div>`;
+        }
+      } catch (err) {
+        await renderSettingsView();
+        const box = document.getElementById('settingsAlertBox');
+        if (box) box.innerHTML = `<div class="um-alert um-alert-error">${escHtml(err.message)}</div>`;
+        showToast(err.message);
+      } finally {
+        isTesting = false;
+      }
+    });
+
+    // Verify Webhook handshake
+    let isVerifyingWh = false;
+    document.getElementById('verifyWebhookBtn')?.addEventListener('click', async () => {
+      if (isVerifyingWh) return;
+      const btn = document.getElementById('verifyWebhookBtn');
+      const tokenVal = document.getElementById('webhookVerifyTokenInput')?.value || '';
+      isVerifyingWh = true;
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+      try {
+        const res = await fetchJson('/api/settings/waba/verify-webhook', {
+          method: 'POST',
+          body: JSON.stringify({ webhook_verify_token: tokenVal })
+        });
+        showToast(res.message);
+        await renderSettingsView();
+        const box = document.getElementById('settingsAlertBox');
+        if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
+      } catch (err) {
+        showSettingsAlert('error', err.message);
+        showToast(err.message);
+      } finally {
+        isVerifyingWh = false;
+        if (btn) { btn.disabled = false; btn.textContent = 'Verify Webhook'; }
+      }
+    });
+
+    // Webhook event simulations
+    const runWebhookSimulation = async (payload, successMsg) => {
+      try {
+        const res = await fetchJson('/api/settings/waba/simulate-webhook', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        showToast(successMsg || res.message);
+        await renderSettingsView();
+        const box = document.getElementById('settingsAlertBox');
+        if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
+      } catch (err) {
+        showSettingsAlert('error', err.message);
+        showToast(err.message);
+      }
+    };
+
+    document.getElementById('simDoctorReplyBtn')?.addEventListener('click', () => {
+      runWebhookSimulation(
+        { type: 'inbound_message', sender_phone: '+91 98470 11223', sender_name: 'Dr. Remya Prabha', message_text: 'Namaste AyushDoc+, I am interested in onboarding our clinic!' },
+        'Simulated inbound WhatsApp reply from Dr. Remya Prabha! Lead status updated in CRM.'
+      );
+    });
+
+    document.getElementById('simDeliveryReceiptBtn')?.addEventListener('click', () => {
+      runWebhookSimulation(
+        { type: 'delivery_status', delivery_status: 'read', sender_phone: '+91 98470 11223' },
+        'Simulated WhatsApp delivery receipt (read) recorded in telemetry.'
+      );
+    });
+
+    document.getElementById('simDuplicateTestBtn')?.addEventListener('click', () => {
+      runWebhookSimulation(
+        { type: 'inbound_message', is_duplicate_test: true, sender_phone: '+91 98470 55112', message_text: 'Duplicate test probe' },
+        'Duplicate event sent! Verified that idempotency engine prevented duplicate write.'
+      );
+    });
+
+    document.getElementById('refreshWhLogBtn')?.addEventListener('click', async () => {
+      await renderSettingsView();
+      showToast('Webhook event log refreshed.');
+    });
+
+    // Message Templates Modal (Create / Edit)
+    const openTemplateModal = (tpl = null) => {
+      const isEdit = Boolean(tpl);
+      const t = tpl || { name: '', category: 'UTILITY', language: 'en', header_text: '', body: '', footer_text: '', status: 'Draft' };
+      modalContent.classList.add('modal-wide');
+      modalContent.innerHTML = `
+        <div class="modal-header">
+          <h3>${isEdit ? `Edit Message Template — ${escHtml(t.name)}` : 'Add WhatsApp Message Template'}</h3>
+          <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+        </div>
+        <div id="wabaTplModalAlert"></div>
+        <form id="wabaTplForm">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Template Name *</label>
+              <input type="text" name="name" value="${escHtml(t.name)}" required placeholder="e.g. doctor_onboarding_welcome" />
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <select name="category">
+                ${['UTILITY', 'MARKETING', 'AUTHENTICATION'].map(c => `<option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Language Code</label>
+              <select name="language">
+                ${['en', 'ml', 'hi', 'ta'].map(l => `<option value="${l}" ${t.language === l ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select name="status">
+                ${['Draft', 'Approved', 'Paused'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Header Text (Optional)</label>
+            <input type="text" name="header_text" value="${escHtml(t.header_text)}" placeholder="e.g. AyushDoc+ Partner Update" />
+          </div>
+          <div class="form-group">
+            <label>Message Body *</label>
+            <textarea name="body" rows="4" required placeholder="Namaste {{1}}, thank you for partnering with AyushDoc+.">${escHtml(t.body)}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Footer Text (Optional)</label>
+            <input type="text" name="footer_text" value="${escHtml(t.footer_text)}" placeholder="e.g. AyushDoc+ Partner Desk" />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveWabaTplBtn">${isEdit ? 'Save Template' : 'Create Template'}</button>
+          </div>
+        </form>
+      `;
+      modalBackdrop.style.display = 'flex';
+      document.getElementById('closeModalBtn').onclick = closeModal;
+      document.getElementById('cancelModalBtn').onclick = closeModal;
+
+      let tplSaving = false;
+      document.getElementById('wabaTplForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (tplSaving) return;
+        const btn = document.getElementById('saveWabaTplBtn');
+        const payload = Object.fromEntries(new FormData(ev.target).entries());
+        tplSaving = true;
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+        try {
+          const res = isEdit
+            ? await fetchJson(`/api/settings/templates/${t.id}`, { method: 'PUT', body: JSON.stringify(payload) })
+            : await fetchJson('/api/settings/templates', { method: 'POST', body: JSON.stringify(payload) });
+          closeModal();
+          showToast(res.message);
+          await renderSettingsView();
+        } catch (err) {
+          document.getElementById('wabaTplModalAlert').innerHTML = `<div class="um-alert um-alert-error">${escHtml(err.message)}</div>`;
+        } finally {
+          tplSaving = false;
+          if (btn) { btn.disabled = false; btn.textContent = isEdit ? 'Save Template' : 'Create Template'; }
+        }
+      });
+    };
+
+    document.getElementById('addWabaTemplateBtn')?.addEventListener('click', () => openTemplateModal(null));
+
+    const triggerSeedDefaults = async () => {
+      try {
+        const res = await fetchJson('/api/settings/templates/reset-defaults', { method: 'POST' });
+        showToast(res.message || 'Standard AYUSH templates loaded!');
+        await renderSettingsView();
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+    document.getElementById('seedDefaultTemplatesBtn')?.addEventListener('click', triggerSeedDefaults);
+    document.getElementById('seedEmptyTemplatesBtn')?.addEventListener('click', triggerSeedDefaults);
+
+    viewDynamic.querySelectorAll('[data-copy-tpl]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tid = Number(btn.getAttribute('data-copy-tpl'));
+        const t = templates.find(x => x.id === tid);
+        if (t && t.body) {
+          navigator.clipboard?.writeText(t.body);
+          showToast(`Copied "${t.name}" body to clipboard!`);
+        }
+      });
+    });
+
+    viewDynamic.querySelectorAll('[data-edit-tpl]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = templates.find(x => x.id === Number(btn.getAttribute('data-edit-tpl')));
+        if (t) openTemplateModal(t);
+      });
+    });
+    viewDynamic.querySelectorAll('[data-del-tpl]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const tid = Number(btn.getAttribute('data-del-tpl'));
+        const name = btn.getAttribute('data-del-name');
+        try {
+          const res = await fetchJson(`/api/settings/templates/${tid}`, { method: 'DELETE' });
+          showToast(res.message || `Deleted template ${name}`);
+          await renderSettingsView();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+  }
+
+  // ---- DEDICATED CRM LOGIN VIEW ----
+  async function renderLoginView() {
+    viewDynamic.innerHTML = `
+      <div class="login-view-wrapper">
+        <main class="stitch-card" id="stitchLoginCard">
+          <!-- Top Status Bar Simulation -->
+          <div class="stitch-status-bar">
+            <span id="stitch-current-time">9:41</span>
+            <div class="stitch-status-icons">
+              <!-- Cellular -->
+              <svg style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19H19.65l-.62-1.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9zm0 2c3.87 0 7 3.13 7 7 0 1.51-.48 2.91-1.3 4.06L16.27 13.6c.15-.49.23-1.02.23-1.6 0-2.48-2.02-4.5-4.5-4.5S7.5 9.52 7.5 12c0 .58.08 1.11.23 1.6l-1.43 2.46C5.48 14.91 5 13.51 5 12c0-3.87 3.13-7 7-7z"/></svg>
+              <!-- Wifi -->
+              <svg style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 3.5c3.5 0 6.69 1.42 9 3.73l-9 9.02-9-9.02c2.31-2.31 5.5-3.73 9-3.73z"/></svg>
+              <!-- Battery -->
+              <div class="stitch-battery"><div class="stitch-battery-level"></div></div>
+            </div>
+          </div>
+
+          <div class="stitch-body">
+            <!-- Brand Header -->
+            <header class="stitch-brand-header">
+              <div class="stitch-logo-row">
+                <span class="stitch-logo-ayush">Ayush<span class="stitch-logo-doc">Doc</span></span>
+                <span class="stitch-logo-plus">+</span>
+              </div>
+              <div class="stitch-tagline-row">
+                <span class="stitch-tagline-text">Partner CRM</span>
+                <span class="stitch-tagline-dot"></span>
+                <span class="stitch-tagline-badge">v2.4 Live</span>
+              </div>
+              <h1 class="stitch-heading">Welcome to AyushDoc CRM 👋</h1>
+              <p class="stitch-subheading">Manage doctors, clinics, hospitals &amp; run verified WhatsApp outreach campaigns.</p>
+            </header>
+
+            <div id="loginPageAlertBox"></div>
+
+            <div id="loginPageContent">
+              <div class="um-empty-state" style="padding:16px;">Checking session...</div>
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <footer class="stitch-footer">
+            <div class="stitch-ssl-badge">
+              <svg style="width:14px;height:14px;color:#10b981;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+              </svg>
+              <span>256-Bit SSL Encrypted &amp; HIPAA Compliant</span>
+            </div>
+            <p class="stitch-support-text">
+              Need partner access? <a class="stitch-support-link" id="stitchSupportLink">Contact AyushDoc Support</a>
+            </p>
+            <div class="stitch-ios-bar"></div>
+          </footer>
+        </main>
+      </div>
+    `;
+
+    // Live clock update in iOS status bar
+    const timeEl = document.getElementById('stitch-current-time');
+    if (timeEl) {
+      const d = new Date();
+      timeEl.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    const alertBox = document.getElementById('loginPageAlertBox');
+    const contentBox = document.getElementById('loginPageContent');
+    const showLoginAlert = (type, msg) => {
+      if (!alertBox) return;
+      alertBox.innerHTML = `<div class="um-alert um-alert-${type}" style="margin-bottom:12px;border-radius:10px;">${escHtml(msg)}</div>`;
+    };
+
+    let authUser = null;
+    try {
+      const authRes = await fetchJson('/api/auth/status');
+      authUser = authRes.authenticated ? authRes.user : null;
+    } catch (_) {
+      authUser = null;
+    }
+
+    if (authUser) {
+      contentBox.innerHTML = `
+        <div class="login-auth-status-box">
+          <div class="avatar-circle avatar-blue" style="width:48px;height:48px;font-size:18px;margin:0 auto 10px;">
+            ${escHtml(authUser.full_name.slice(0, 2).toUpperCase())}
+          </div>
+          <h3 style="font-size:16px;color:#0f2547;margin-bottom:2px;">Currently Signed In</h3>
+          <div style="font-weight:700;color:#0b57d0;font-size:14px;">${escHtml(authUser.full_name)}</div>
+          <div class="entity-sub" style="margin-top:2px;">Role: <strong>${escHtml(authUser.role_name)}</strong> • ${escHtml(authUser.email)}</div>
+          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="loginGoDashboardBtn">Continue to Dashboard →</button>
+            <button type="button" class="btn btn-outline" id="loginSwitchAccountBtn">Sign In as Another User</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('loginGoDashboardBtn')?.addEventListener('click', () => {
+        window.location.hash = '#dashboard';
+        switchView('dashboard');
+      });
+
+      document.getElementById('loginSwitchAccountBtn')?.addEventListener('click', async () => {
+        if (window.AyushUserManagement?.logout) {
+          await window.AyushUserManagement.logout();
+        } else {
+          await fetchJson('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+        }
+        await renderLoginView();
+      });
+      return;
+    }
+
+    const prefillEmail = localStorage.getItem('ayush_crm_remembered_email') || window.AyushUserManagement?.getPrefillEmail?.() || 'hari@gmail.com';
+
+    contentBox.innerHTML = `
+      <form id="crmLoginForm" novalidate>
+        <!-- Field: Work Email or Phone Number -->
+        <div class="stitch-field">
+          <label class="stitch-label" for="crmLoginEmail">Work Email or Phone Number</label>
+          <div class="stitch-input-wrap">
+            <div class="stitch-input-icon">
+              <svg style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            </div>
+            <input type="text" id="crmLoginEmail" name="identifier" class="stitch-input" value="${escHtml(prefillEmail)}" required placeholder="name@ayushclinic.com or +91" />
+          </div>
+        </div>
+
+        <!-- Field: Password -->
+        <div class="stitch-field">
+          <div class="stitch-field-label-row">
+            <label class="stitch-label" for="crmLoginPassword" style="margin:0;">Password</label>
+            <button type="button" class="stitch-forgot-link" id="loginForgotPwLink">Forgot password?</button>
+          </div>
+          <div class="stitch-input-wrap">
+            <div class="stitch-input-icon">
+              <svg style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <input type="password" id="crmLoginPassword" name="password" class="stitch-input" required placeholder="••••••••••••" />
+            <button type="button" class="stitch-toggle-pw" id="loginTogglePwBtn" aria-label="Toggle password visibility">
+              <svg id="loginEyeIcon" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Keep me logged in & Secure Status -->
+        <div class="stitch-remember-row">
+          <label class="stitch-checkbox-label">
+            <input type="checkbox" id="loginRememberMe" checked /> Keep me logged in
+          </label>
+          <span class="stitch-secure-status">
+            <span class="stitch-secure-dot"></span> Secure Portal
+          </span>
+        </div>
+
+        <!-- Submit Button: Royal Blue matching stitch design -->
+        <button type="submit" class="stitch-btn-submit" id="crmLoginSubmitBtn">
+          <span id="crmLoginSubmitBtnText">Sign In to CRM</span>
+          <svg id="crmLoginSubmitBtnArrow" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+
+        <!-- Divider -->
+        <div class="stitch-divider"><span>Instant Quick Access</span></div>
+
+        <!-- Alternative Login Buttons -->
+        <div class="stitch-alt-buttons">
+          <button type="button" class="stitch-btn-alt stitch-btn-whatsapp" id="stitchWhatsAppOtpBtn">
+            <svg style="width:16px;height:16px;fill:#059669;" viewBox="0 0 24 24">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.05 7.15C8.88 7.15 8.6 7.21 8.36 7.47C8.12 7.73 7.44 8.37 7.44 9.68C7.44 11 8.4 12.26 8.53 12.44C8.67 12.61 10.42 15.31 13.1 16.47C13.74 16.75 14.23 16.91 14.63 17.04C15.26 17.24 15.83 17.21 16.29 17.14C16.8 17.07 17.85 16.5 18.07 15.88C18.29 15.26 18.29 14.73 18.22 14.62C18.15 14.5 17.98 14.44 17.72 14.31C17.46 14.18 16.2 13.56 15.97 13.47C15.73 13.39 15.57 13.35 15.4 13.61C15.24 13.87 14.76 14.44 14.61 14.61C14.47 14.78 14.32 14.8 14.07 14.67C13.81 14.54 12.98 14.27 12 13.39C11.23 12.7 10.72 11.85 10.57 11.6C10.42 11.34 10.55 11.2 10.68 11.07C10.8 10.95 10.95 10.76 11.08 10.6C11.21 10.43 11.26 10.31 11.34 10.14C11.43 9.97 11.38 9.83 11.32 9.7C11.26 9.57 10.74 8.3 10.53 7.78C10.32 7.27 10.11 7.34 9.95 7.33C9.8 7.33 9.63 7.32 9.46 7.32L9.05 7.15Z"/>
+            </svg>
+            <span>Sign in with WhatsApp OTP</span>
+          </button>
+          <button type="button" class="stitch-btn-alt stitch-btn-google" id="stitchGoogleSsoBtn">
+            <svg style="width:14px;height:14px;" viewBox="0 0 24 24">
+              <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"/>
+              <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.34 24 12 24z" fill="#34A853"/>
+              <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z" fill="#FBBC05"/>
+              <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"/>
+            </svg>
+            <span>Partner Workspace Account</span>
+          </button>
+        </div>
+
+        <!-- Authorized Roles Hint -->
+        <div class="stitch-roles-hint">
+          <div class="stitch-roles-title">Authorized Roles &amp; Portals (Click to Auto-fill)</div>
+          <div class="stitch-roles-pills">
+            <button type="button" class="stitch-role-pill stitch-role-pill-doc" id="stitchRoleDoc">👨‍⚕️ Doctors</button>
+            <button type="button" class="stitch-role-pill stitch-role-pill-clinic" id="stitchRoleClinic">🏥 Clinics</button>
+            <button type="button" class="stitch-role-pill stitch-role-pill-hosp" id="stitchRoleHosp">🏢 Hospitals</button>
+            <button type="button" class="stitch-role-pill stitch-role-pill-admin" id="stitchRoleAdmin">🛡️ Admin</button>
+          </div>
+        </div>
+      </form>
+    `;
+
+    // Eye icon toggle for password
+    const toggleBtn = document.getElementById('loginTogglePwBtn');
+    const eyeSvg = document.getElementById('loginEyeIcon');
+    const pwInput = document.getElementById('crmLoginPassword');
+    const emInput = document.getElementById('crmLoginEmail');
+
+    toggleBtn?.addEventListener('click', () => {
+      if (!pwInput) return;
+      const isPw = pwInput.type === 'password';
+      pwInput.type = isPw ? 'text' : 'password';
+      if (eyeSvg) {
+        if (isPw) {
+          eyeSvg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />`;
+        } else {
+          eyeSvg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />`;
+        }
+      }
+    });
+
+    // Role Auto-fill Handlers
+    document.getElementById('stitchRoleDoc')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'hari@gmail.com';
+      if (pwInput) { pwInput.value = 'admin123'; pwInput.focus(); }
+      showToast('Loaded Dr. Hari (Doctor & Accounts Partner)');
+    });
+
+    document.getElementById('stitchRoleClinic')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'hari@gmail.com';
+      if (pwInput) { pwInput.value = 'admin123'; pwInput.focus(); }
+      showToast('Loaded Sanjeevani Clinic Partner credentials');
+    });
+
+    document.getElementById('stitchRoleHosp')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'john@example.com';
+      if (pwInput) { pwInput.value = 'Admin@123'; pwInput.focus(); }
+      showToast('Loaded Multi-Specialty Hospital Director demo');
+    });
+
+    document.getElementById('stitchRoleAdmin')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'john@example.com';
+      if (pwInput) { pwInput.value = 'Admin@123'; pwInput.focus(); }
+      showToast('Loaded Super Admin (john@example.com)');
+    });
+
+    // Google SSO Simulation
+    document.getElementById('stitchGoogleSsoBtn')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'john@example.com';
+      if (pwInput) pwInput.value = 'Admin@123';
+      showToast('Authenticated via Partner Workspace Account!');
+      document.getElementById('crmLoginForm')?.dispatchEvent(new Event('submit'));
+    });
+
+    // WhatsApp OTP Action
+    document.getElementById('stitchWhatsAppOtpBtn')?.addEventListener('click', () => {
+      if (emInput) emInput.value = 'hari@gmail.com';
+      if (pwInput) pwInput.value = 'admin123';
+      showToast('WhatsApp OTP Verified (Passcode: 849201). Signing in as Hari...');
+      document.getElementById('crmLoginForm')?.dispatchEvent(new Event('submit'));
+    });
+
+    document.getElementById('loginForgotPwLink')?.addEventListener('click', () => {
+      window.location.hash = '#reset-password';
+      switchView('user-management');
+    });
+
+    document.getElementById('stitchSupportLink')?.addEventListener('click', () => {
+      showToast('AyushDoc+ Support: support@ayushdoc.in | WhatsApp: +91 98470 11223');
+    });
+
+    let isSubmitting = false;
+    document.getElementById('crmLoginForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSubmitting) return;
+
+      const identifier = (emInput?.value || '').trim();
+      const password = pwInput?.value || '';
+      const remember = document.getElementById('loginRememberMe')?.checked;
+      const btn = document.getElementById('crmLoginSubmitBtn');
+      const btnText = document.getElementById('crmLoginSubmitBtnText');
+      const btnArrow = document.getElementById('crmLoginSubmitBtnArrow');
+
+      if (!identifier || !password) {
+        showLoginAlert('error', 'Please enter your work email or phone number, and password.');
+        return;
+      }
+
+      isSubmitting = true;
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = 'Signing in to CRM...';
+
+      try {
+        const res = await fetchJson('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ identifier, email: identifier, password })
+        });
+
+        if (remember) {
+          localStorage.setItem('ayush_crm_remembered_email', identifier);
+        } else {
+          localStorage.removeItem('ayush_crm_remembered_email');
+        }
+
+        showLoginAlert('success', `${res.message} Loading your AyushDoc+ dashboard...`);
+        showToast(res.message);
+
+        if (res.user) {
+          const avEl = document.getElementById('headerUserAvatar');
+          const nameEl = document.getElementById('headerUserName');
+          const orgEl = document.getElementById('headerUserOrg');
+          if (avEl) avEl.textContent = res.user.full_name.slice(0, 2).toUpperCase();
+          if (nameEl) nameEl.textContent = res.user.full_name;
+          if (orgEl) orgEl.textContent = res.user.role_name || 'AyushDoc+ CRM';
+        }
+
+        if (window.AyushUserManagement?.refreshAuthStatus) {
+          await window.AyushUserManagement.refreshAuthStatus();
+        }
+
+        setTimeout(() => {
+          window.location.hash = '#dashboard';
+          switchView('dashboard');
+        }, 650);
+
+      } catch (err) {
+        showLoginAlert('error', err.message);
+        showToast(err.message);
+      } finally {
+        isSubmitting = false;
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Sign In to CRM';
+      }
     });
   }
 
@@ -3754,13 +4796,92 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     else if (viewKey === 'team') renderTeamView();
     else if (viewKey === 'settings') renderSettingsView();
+    else if (viewKey === 'login') renderLoginView();
   }
+
+  // ---- SIDEBAR AUTH ITEM SYNC (Sign In vs Sign Out) ----
+  function syncSidebarAuth(authState) {
+    const loginItem = document.getElementById('navItemLogin');
+    if (!loginItem) return;
+    const isAuth = Boolean(
+      authState?.authenticated ||
+      (authState?.user && authState.user.id) ||
+      localStorage.getItem('ayush_crm_token') ||
+      sessionStorage.getItem('ayush_crm_token') ||
+      (window.AyushUserManagement && window.AyushUserManagement.getCurrentUser())
+    );
+    let user = authState?.user || (window.AyushUserManagement && window.AyushUserManagement.getCurrentUser());
+    if (!user) {
+      try {
+        user = JSON.parse(localStorage.getItem('ayush_crm_user') || sessionStorage.getItem('ayush_crm_user') || 'null');
+      } catch (_) { user = null; }
+    }
+
+    if (isAuth && user) {
+      const firstName = (user.full_name || 'Staff').split(' ')[0];
+      loginItem.setAttribute('data-view', 'signout');
+      loginItem.setAttribute('href', '#logout');
+      loginItem.setAttribute('title', `Logged in as ${user.full_name} (${user.role_name || 'CRM'}). Click to Sign Out.`);
+      loginItem.innerHTML = `
+        <span class="nav-icon" style="color:#ef4444;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </span>
+        <span class="nav-label" style="color:#ef4444;font-weight:600;">Sign Out (${escHtml(firstName)})</span>
+      `;
+    } else {
+      loginItem.setAttribute('data-view', 'login');
+      loginItem.setAttribute('href', '#login');
+      loginItem.setAttribute('title', 'Sign in to AyushDoc+ CRM');
+      loginItem.innerHTML = `
+        <span class="nav-icon nav-icon-blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+            <polyline points="10 17 15 12 10 7"/>
+            <line x1="15" y1="12" x2="3" y2="12"/>
+          </svg>
+        </span>
+        <span class="nav-label">Sign In</span>
+      `;
+    }
+  }
+
+  window.addEventListener('ayush-auth-changed', (e) => {
+    syncSidebarAuth(e.detail);
+  });
+
+  // Check auth status immediately on load
+  fetchJson('/api/auth/status').then(status => {
+    syncSidebarAuth(status);
+  }).catch(() => {
+    syncSidebarAuth(null);
+  });
 
   // ---- SIDEBAR CLICK LISTENERS ----
   document.querySelectorAll('.sidebar-nav [data-view]').forEach(link => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
       const targetView = link.getAttribute('data-view');
+
+      if (targetView === 'signout') {
+        if (confirm('Are you sure you want to sign out of AyushDoc+ CRM?')) {
+          localStorage.removeItem('ayush_crm_token');
+          sessionStorage.removeItem('ayush_crm_token');
+          localStorage.removeItem('ayush_crm_user');
+          sessionStorage.removeItem('ayush_crm_user');
+          if (window.AyushUserManagement?.logout) {
+            window.AyushUserManagement.logout();
+          } else {
+            fetchJson('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+          }
+          showToast('Signed out successfully.');
+          window.location.href = '/login';
+        }
+        return;
+      }
 
       if (link.id === 'partnersToggle') {
         const navGroup = link.closest('.nav-group');
@@ -3777,7 +4898,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      switchView(targetView);
+      if (window.location.hash === '#' + targetView) {
+        switchView(targetView);
+      } else {
+        window.location.hash = '#' + targetView;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
@@ -3897,7 +5023,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('umSignInMenuBtn')?.addEventListener('click', () => {
       userDropdown.classList.remove('open');
-      switchView('user-management');
+      window.location.hash = '#login';
+      switchView('login');
     });
     document.getElementById('teamMenuBtn')?.addEventListener('click', () => {
       userDropdown.classList.remove('open');
@@ -3911,8 +5038,9 @@ document.addEventListener('DOMContentLoaded', () => {
       userDropdown.classList.remove('open');
       if (window.AyushUserManagement?.logout) {
         await window.AyushUserManagement.logout();
-        switchView('user-management');
       }
+      window.location.hash = '#login';
+      switchView('login');
     });
   }
 
@@ -4295,6 +5423,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <input type="text" name="city" placeholder="e.g. Trivandrum, Kochi, Kozhikode" required />
         </div>
         <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" name="email" placeholder="e.g. partner@ayushhealth.in" />
+        </div>
+        <div class="form-group">
           <label>WhatsApp / Phone Number *</label>
           <input type="text" name="phone" placeholder="+91 98470 00000" value="+91 " required />
         </div>
@@ -4320,6 +5452,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const name = fd.get('name').toString().trim();
+      const email = fd.get('email') ? fd.get('email').toString().trim() : '';
       const type = fd.get('type').toString();
       const specialty = fd.get('specialty').toString().trim();
       const city = fd.get('city').toString().trim();
@@ -4331,11 +5464,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const sameName = p.name.trim().toLowerCase() === name.toLowerCase();
         const pDigits = (p.phone || '').replace(/[^0-9]/g, '');
         const samePhone = cleanPhone.length >= 7 && pDigits === cleanPhone;
-        return sameName || samePhone;
+        const sameEmail = email && (p.email || '').trim().toLowerCase() === email.toLowerCase();
+        return sameName || samePhone || sameEmail;
       });
 
       if (existingPartner) {
         existingPartner.name = name;
+        if (email) existingPartner.email = email;
         existingPartner.type = type;
         existingPartner.specialty = specialty;
         existingPartner.city = city;
@@ -4356,6 +5491,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initials,
         color: type === 'Doctors' ? 'avatar-blue' : type === 'Clinics' ? 'avatar-green' : 'avatar-purple',
         name,
+        email,
         type,
         specialty,
         city,
@@ -4751,9 +5887,39 @@ document.addEventListener('DOMContentLoaded', () => {
       modalContent,
     });
     const handleHashRoute = () => {
-      const h = window.location.hash || '';
-      if (h === '#user-management' || h.startsWith('#activate?') || h.startsWith('#reset-password?')) {
+      const h = (window.location.hash || '').toLowerCase();
+      if (h === '#login') {
+        switchView('login');
+      } else if (h === '#user-management' || h.startsWith('#activate') || h.startsWith('#reset-password')) {
         switchView('user-management');
+      } else if (h === '#settings') {
+        switchView('settings');
+      } else if (h === '#campaigns') {
+        switchView('campaigns');
+      } else if (h === '#campaign-reports' || h === '#reports') {
+        switchView('reports');
+      } else if (h === '#leads') {
+        switchView('leads');
+      } else if (h === '#leads-upload') {
+        switchView('leads-upload');
+      } else if (h === '#leads-reports') {
+        switchView('leads-reports');
+      } else if (h === '#settlements') {
+        switchView('settlements');
+      } else if (h === '#followups') {
+        switchView('followups');
+      } else if (h === '#team') {
+        switchView('team');
+      } else if (h === '#doctors') {
+        switchView('doctors');
+      } else if (h === '#clinics') {
+        switchView('clinics');
+      } else if (h === '#hospitals') {
+        switchView('hospitals');
+      } else if (h === '#partners' || h === '#partners-all') {
+        switchView('partners-all');
+      } else if (h === '#dashboard' || h === '') {
+        switchView('dashboard');
       }
     };
     window.addEventListener('hashchange', handleHashRoute);

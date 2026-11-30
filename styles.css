@@ -37,26 +37,30 @@ body {
 .sidebar {
   width: 244px;
   min-width: 244px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
   background: #ffffff;
   border-right: 1px solid #e6edf5;
   display: flex;
   flex-direction: column;
-  position: relative;
-  overflow: hidden;
-  z-index: 10;
+  z-index: 90;
   box-shadow: 2px 0 12px rgba(15, 37, 71, 0.025);
   transition: width 0.2s ease, min-width 0.2s ease;
+  overflow: hidden;
 }
 
 .sidebar.collapsed {
   width: 0;
   min-width: 0;
   border-right: none;
+  overflow: hidden;
 }
 
 .sidebar-brand {
-  padding: 20px 20px 10px;
+  padding: 18px 20px 8px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .brand-logo {
@@ -100,22 +104,42 @@ body {
 
 /* Sidebar Navigation */
 .sidebar-nav {
-  padding: 8px 13px;
+  padding: 6px 10px;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.5px;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 8.5px 11px;
+  border-radius: 9px;
   text-decoration: none;
   color: #1e293b;
-  font-size: 13.8px;
+  font-size: 13.5px;
   font-weight: 600;
   white-space: nowrap;
   transition: all 0.18s ease;
@@ -212,11 +236,12 @@ body {
 
 /* WhatsApp Business Bottom Card */
 .waba-card {
-  margin: 8px 13px 44px;
+  margin: 4px 10px 10px;
+  flex-shrink: 0;
   background: linear-gradient(180deg, #effcf3 0%, #e5f9ec 100%);
   border: 1px solid #c5eed2;
-  border-radius: 13px;
-  padding: 13px 12px 12px;
+  border-radius: 11px;
+  padding: 8px 10px 8px;
   position: relative;
   z-index: 2;
 }
@@ -228,8 +253,8 @@ body {
 }
 
 .waba-wa-icon {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
 }
 
@@ -241,25 +266,25 @@ body {
 .waba-title-wrap {
   flex: 1;
   min-width: 0;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .waba-title {
-  font-size: 12.2px;
+  font-size: 11.8px;
   font-weight: 700;
   color: #1e293b;
   white-space: nowrap;
 }
 
 .waba-status {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #15803d;
 }
 
 .waba-check {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   align-self: flex-start;
   margin-top: 1px;
 }
@@ -270,11 +295,11 @@ body {
 }
 
 .waba-id {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   color: #334155;
   text-align: center;
-  margin: 9px 0 9px;
+  margin: 5px 0 6px;
   letter-spacing: 0.1px;
 }
 
@@ -282,10 +307,10 @@ body {
   width: 100%;
   background: #ffffff;
   border: 1px solid #bbf7d0;
-  border-radius: 7px;
-  padding: 7px 10px;
+  border-radius: 6px;
+  padding: 5px 8px;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #1e293b;
   cursor: pointer;
@@ -2942,6 +2967,35 @@ body.mode-mobile .panel-header > .btn {
   background: #dbeafe;
 }
 
+.action-pill-btn.pill-red {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.action-pill-btn.pill-red:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.tpl-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 76px;
+  min-width: 76px;
+}
+
+.tpl-actions-col .action-pill-btn {
+  justify-content: center;
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+}
+
 /* Upload Dropzone — Full-Width Clean SaaS Card Layout */
 .upload-ref-shell {
   width: 100%;
@@ -3732,6 +3786,13 @@ body.mode-mobile .panel-header > .btn {
   font-size: 13px;
   color: #0f172a;
   background: #ffffff;
+}
+
+select option,
+.um-filters-row select option {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  padding: 6px 10px;
 }
 
 .um-sort-btn {
@@ -5188,4 +5249,749 @@ body.mode-mobile .panel-header > .btn {
   .rep-donut-svg {
     margin: 0 auto;
   }
+}
+
+
+/* ===========================
+   CRM & WABA SETTINGS (4 SECTIONS + REAL STATUS)
+   =========================== */
+.waba-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px solid #dce6f2;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 37, 71, 0.035);
+}
+
+.waba-status-banner.st-connected {
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+  border-color: #86efac;
+}
+
+.waba-status-banner.st-error {
+  background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);
+  border-color: #fecaca;
+}
+
+.waba-status-banner.st-disconnected {
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+  border-color: #cbd5e1;
+}
+
+.waba-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.waba-status-pill.pill-connected { background: #dcfce7; color: #15803d; }
+.waba-status-pill.pill-error { background: #fee2e2; color: #b91c1c; }
+.waba-status-pill.pill-disconnected { background: #e2e8f0; color: #334155; }
+
+.waba-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.pill-connected .waba-status-dot { background: #16a34a; }
+.pill-error .waba-status-dot { background: #dc2626; }
+.pill-disconnected .waba-status-dot { background: #64748b; }
+
+.settings-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.settings-card-sub {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: -10px;
+  margin-bottom: 14px;
+  line-height: 1.45;
+}
+
+.settings-helper {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.settings-sticky-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #ffffff;
+  border: 1px solid #dbe3ee;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(15, 37, 71, 0.05);
+}
+
+.btn[disabled] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.webhook-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.webhook-metric-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.webhook-metric-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f2547;
+  line-height: 1.2;
+}
+
+.webhook-metric-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.webhook-sim-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: #f0fdf4;
+  border: 1px dashed #86efac;
+  border-radius: 10px;
+  margin: 14px 0;
+}
+
+@media (max-width: 768px) {
+  .webhook-telemetry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .settings-sections-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===========================
+   DEDICATED CRM LOGIN PAGE
+   =========================== */
+.login-view-wrapper {
+  width: 100%;
+  min-height: calc(100vh - 120px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: #f1f5f9;
+}
+
+.stitch-card {
+  width: 100%;
+  max-width: 420px;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(226, 232, 240, 0.85);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  position: relative;
+  background-image: radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.08) 0%, rgba(34, 197, 94, 0.04) 40%, transparent 70%);
+}
+
+.stitch-status-bar {
+  padding: 12px 24px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  user-select: none;
+}
+
+.stitch-status-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+}
+
+.stitch-battery {
+  width: 20px;
+  height: 10px;
+  border: 1.5px solid #334155;
+  border-radius: 3px;
+  padding: 1px;
+  display: flex;
+  align-items: center;
+}
+
+.stitch-battery-level {
+  width: 14px;
+  height: 100%;
+  background: #334155;
+  border-radius: 1px;
+}
+
+.stitch-body {
+  padding: 16px 24px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stitch-brand-header {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.stitch-logo-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.stitch-logo-ayush {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+.stitch-logo-doc {
+  color: #2563eb;
+}
+
+.stitch-logo-plus {
+  font-size: 24px;
+  font-weight: 800;
+  color: #22c55e;
+  line-height: 1;
+  margin-top: -12px;
+}
+
+.stitch-tagline-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.stitch-tagline-text {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.stitch-tagline-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.stitch-tagline-badge {
+  font-size: 10px;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #059669;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(167, 243, 208, 0.7);
+}
+
+.stitch-heading {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+  margin: 0 0 4px;
+}
+
+.stitch-subheading {
+  font-size: 12px;
+  color: #64748b;
+  max-width: 290px;
+  margin: 0 auto;
+  line-height: 1.45;
+}
+
+.stitch-field {
+  margin-bottom: 14px;
+}
+
+.stitch-field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.stitch-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 5px;
+}
+
+.stitch-forgot-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease;
+}
+
+.stitch-forgot-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.stitch-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.stitch-input-wrap:focus-within {
+  background: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.stitch-input-icon {
+  position: absolute;
+  left: 12px;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.stitch-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 12px 14px 12px 38px;
+  font-size: 13.5px;
+  color: #0f172a;
+  outline: none;
+  border-radius: 12px;
+}
+
+.stitch-input::placeholder {
+  color: #94a3b8;
+}
+
+.stitch-toggle-pw {
+  position: absolute;
+  right: 12px;
+  color: #94a3b8;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.stitch-toggle-pw:hover {
+  color: #475569;
+}
+
+.stitch-remember-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 0 16px;
+}
+
+.stitch-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+  margin: 0;
+}
+
+.stitch-secure-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: #059669;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stitch-secure-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.stitch-btn-submit {
+  width: 100%;
+  height: 46px;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+  transition: all 0.15s ease-in-out;
+}
+
+.stitch-btn-submit:hover {
+  background: #1d4ed8;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+}
+
+.stitch-btn-submit:active {
+  transform: scale(0.99);
+}
+
+.stitch-btn-submit:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.stitch-divider {
+  position: relative;
+  text-align: center;
+  margin: 18px 0 14px;
+}
+
+.stitch-divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.stitch-divider span {
+  position: relative;
+  background: #ffffff;
+  padding: 0 10px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.stitch-alt-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stitch-btn-alt {
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stitch-btn-whatsapp {
+  background: #ffffff;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+.stitch-btn-whatsapp:hover {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+.stitch-btn-google {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.stitch-btn-google:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.stitch-roles-hint {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+}
+
+.stitch-roles-title {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.stitch-roles-pills {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stitch-role-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.stitch-role-pill-doc {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.stitch-role-pill-doc:hover { background: #dbeafe; }
+
+.stitch-role-pill-clinic {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.stitch-role-pill-clinic:hover { background: #fef3c7; }
+
+.stitch-role-pill-hosp {
+  background: #faf5ff;
+  color: #7e22ce;
+  border-color: #e9d5ff;
+}
+.stitch-role-pill-hosp:hover { background: #f3e8ff; }
+
+.stitch-role-pill-admin {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+.stitch-role-pill-admin:hover { background: #e2e8f0; }
+
+.stitch-footer {
+  padding: 14px 24px;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stitch-ssl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.stitch-support-text {
+  font-size: 11px;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.stitch-support-link {
+  color: #2563eb;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.stitch-support-link:hover {
+  text-decoration: underline;
+}
+
+.stitch-ios-bar {
+  width: 120px;
+  height: 4px;
+  background: #cbd5e1;
+  border-radius: 9999px;
+  margin-top: 4px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 460px;
+  background: #ffffff;
+  border: 1px solid #dbe3ee;
+  border-top: 4px solid #13783c;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 37, 71, 0.08);
+  padding: 32px 28px;
+  position: relative;
+}
+
+.login-brand-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.login-brand-logo {
+  font-size: 26px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.login-brand-logo .brand-ayush {
+  color: #13783c;
+}
+
+.login-brand-logo .brand-doc {
+  color: #0b57d0;
+}
+
+.login-brand-logo .brand-plus {
+  color: #13783c;
+  font-weight: 900;
+}
+
+.login-brand-subtitle {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
+.login-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f2547;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+
+.login-desc {
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.login-auth-status-box {
+  text-align: center;
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.login-quick-bar {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eef2f7;
+}
+
+.login-quick-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.login-quick-pills {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.login-footer-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.login-footer-links button {
+  background: none;
+  border: none;
+  color: #0b57d0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.login-footer-links button:hover {
+  text-decoration: underline;
 }

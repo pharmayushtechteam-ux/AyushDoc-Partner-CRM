@@ -5,3 +5,4 @@ crm.db-wal
 crm.db-shm
 uploads/
 .env
+.crm_secret_key
