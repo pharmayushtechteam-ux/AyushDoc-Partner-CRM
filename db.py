@@ -616,6 +616,102 @@ def init_db(db_path: str | None = None) -> None:
                     ("005_webhook_processing_and_events", now5),
                 )
 
+        # Migration 006: Per-Salesperson Lead Ownership & Assignment Isolation
+        m006 = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = '006_lead_assignment_isolation'"
+        ).fetchone()
+        if not m006:
+            now6 = utc_now_iso()
+            with conn:
+                cur = conn.cursor()
+                cur.execute("PRAGMA table_info(crm_leads)")
+                existing_lead_cols = {row[1] for row in cur.fetchall()}
+                for col_name, col_type in [
+                    ("email", "TEXT DEFAULT ''"),
+                    ("assigned_user_id", "INTEGER"),
+                    ("assigned_to", "TEXT DEFAULT ''"),
+                    ("upload_batch", "TEXT DEFAULT ''"),
+                    ("deal_value", "REAL DEFAULT 25000"),
+                    ("paid_amount", "REAL DEFAULT 0"),
+                    ("commission_pct", "REAL DEFAULT 12"),
+                    ("settlement_json", "TEXT DEFAULT '{}'"),
+                    ("status_history_json", "TEXT DEFAULT '[]'"),
+                    ("created_date", "TEXT DEFAULT ''"),
+                ]:
+                    if col_name not in existing_lead_cols:
+                        conn.execute(f"ALTER TABLE crm_leads ADD COLUMN {col_name} {col_type}")
+
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_crm_leads_assigned_user ON crm_leads(assigned_user_id)")
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS crm_upload_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        date_label TEXT NOT NULL,
+                        file_name TEXT NOT NULL,
+                        source TEXT NOT NULL DEFAULT 'CSV Upload',
+                        assigned_user_id INTEGER,
+                        assigned_to TEXT DEFAULT '',
+                        imported INTEGER NOT NULL DEFAULT 0,
+                        skipped INTEGER NOT NULL DEFAULT 0,
+                        uploaded_by_user_id INTEGER,
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("006_lead_assignment_isolation", now6),
+                )
+
+        # Migration 007: Per-Salesperson Campaign & Reports Isolation
+        m007 = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = '007_per_user_campaigns'"
+        ).fetchone()
+        if not m007:
+            now7 = utc_now_iso()
+            with conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS crm_campaigns (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        owner_user_id INTEGER,
+                        owner_name TEXT DEFAULT '',
+                        title TEXT NOT NULL,
+                        segment TEXT NOT NULL DEFAULT 'Doctors',
+                        date_label TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'Completed',
+                        sent INTEGER NOT NULL DEFAULT 0,
+                        delivered INTEGER NOT NULL DEFAULT 0,
+                        read_count INTEGER NOT NULL DEFAULT 0,
+                        replied INTEGER NOT NULL DEFAULT 0,
+                        template_text TEXT DEFAULT '',
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_crm_campaigns_owner ON crm_campaigns(owner_user_id)")
+                cnt_c = conn.execute("SELECT COUNT(*) AS c FROM crm_campaigns").fetchone()
+                if cnt_c and cnt_c["c"] == 0:
+                    # Historical admin-level campaigns (owner_user_id = NULL -> visible ONLY to Admin/Super Admin, NEVER to new sales people)
+                    admin_seed_campaigns = [
+                        ("Doctor Onboarding Invitation", "Doctors", "Oct 28, 2026", "Completed", 2450, 2210, 1735, 318),
+                        ("Clinic Partnership Outreach", "Clinics", "Oct 20, 2026", "Completed", 1280, 1138, 876, 142),
+                        ("Hospital Collaboration Drive", "Hospitals", "Oct 15, 2026", "Completed", 620, 588, 436, 76),
+                        ("Kerala Ayurveda Summit Invite", "Doctors", "Oct 10, 2026", "Completed", 1890, 1740, 1320, 245),
+                    ]
+                    for title, seg, dt_lbl, st, snt, dlv, rd, rep in admin_seed_campaigns:
+                        conn.execute(
+                            """
+                            INSERT INTO crm_campaigns (owner_user_id, owner_name, title, segment, date_label, status, sent, delivered, read_count, replied, created_at)
+                            VALUES (NULL, 'Admin', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (title, seg, dt_lbl, st, snt, dlv, rd, rep, now7),
+                        )
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("007_per_user_campaigns", now7),
+                )
+
         # Seed default WABA message templates if waba_templates is empty
         with conn:
             tpl_cnt = conn.execute("SELECT COUNT(*) AS c FROM waba_templates").fetchone()

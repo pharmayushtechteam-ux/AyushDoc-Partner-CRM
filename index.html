@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261130p" />
+  <link rel="stylesheet" href="styles.css?v=20261201g" />
 </head>
 <body>
   <div class="crm-layout">
@@ -87,7 +87,7 @@
               <path d="M6 15h4"/>
             </svg>
           </span>
-          <span class="nav-label">Settlement Tracking</span>
+          <span class="nav-label">Sales Reporting</span>
         </a>
 
         <a href="#leads-reports" class="nav-item" data-view="leads-reports">
@@ -335,7 +335,7 @@
               </div>
               <div class="kpi-details">
                 <div class="kpi-title">Total Partners</div>
-                <div class="kpi-value" id="kpiTotalPartners">1,248</div>
+                <div class="kpi-value" id="kpiTotalPartners">0</div>
                 <div class="kpi-trend">
                   <span class="trend-up">↑ +12%</span>
                   <span class="trend-sub">vs last month</span>
@@ -362,7 +362,7 @@
               </div>
               <div class="kpi-details">
                 <div class="kpi-title">Doctors</div>
-                <div class="kpi-value" id="kpiDoctors">876</div>
+                <div class="kpi-value" id="kpiDoctors">0</div>
                 <div class="kpi-trend">
                   <span class="trend-up">↑ +14%</span>
                 </div>
@@ -388,7 +388,7 @@
               </div>
               <div class="kpi-details">
                 <div class="kpi-title">Clinics</div>
-                <div class="kpi-value" id="kpiClinics">258</div>
+                <div class="kpi-value" id="kpiClinics">0</div>
                 <div class="kpi-trend">
                   <span class="trend-up">↑ +8%</span>
                 </div>
@@ -420,7 +420,7 @@
               </div>
               <div class="kpi-details">
                 <div class="kpi-title">Hospitals</div>
-                <div class="kpi-value" id="kpiHospitals">114</div>
+                <div class="kpi-value" id="kpiHospitals">0</div>
                 <div class="kpi-trend">
                   <span class="trend-up">↑ +10%</span>
                 </div>
@@ -541,7 +541,7 @@
 
               <div class="growth-body">
                 <div class="chart-svg-wrap">
-                  <svg viewBox="0 0 430 175" class="growth-svg">
+                  <svg viewBox="0 0 430 175" class="growth-svg" id="partnerGrowthSvg">
                     <g class="chart-grid" stroke="#e9eef5" stroke-width="1">
                       <line x1="42" y1="20" x2="410" y2="20" />
                       <line x1="42" y1="44" x2="410" y2="44" />
@@ -958,7 +958,7 @@
   <div class="crm-toast" id="crmToast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="user-management.js?v=20261130n"></script>
-  <script src="script.js?v=20261130p"></script>
+  <script src="user-management.js?v=20261201g"></script>
+  <script src="script.js?v=20261201n"></script>
 </body>
 </html>

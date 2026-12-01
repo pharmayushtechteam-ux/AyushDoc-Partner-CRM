@@ -15,6 +15,7 @@ import os
 import re
 import secrets
 import time
+from datetime import datetime
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
@@ -301,6 +302,8 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
                 return self.handle_get_webhook_events(conn, qs)
             if path == "/api/crm/leads":
                 return self.handle_list_crm_leads(conn, qs)
+            if path == "/api/crm/salespeople":
+                return self.handle_list_salespeople(conn)
             if path == "/api/settings/templates":
                 return self.handle_list_waba_templates(conn)
             if path == "/api/whatsapp/webhook":
@@ -358,6 +361,12 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
                 return self.handle_verify_waba_webhook(conn)
             if path == "/api/settings/waba/simulate-webhook":
                 return self.handle_simulate_webhook(conn)
+            if path == "/api/crm/leads":
+                return self.handle_create_crm_lead(conn)
+            if path == "/api/crm/leads/bulk":
+                return self.handle_bulk_upload_crm_leads(conn)
+            if path == "/api/crm/campaigns":
+                return self.handle_create_crm_campaign(conn)
             if path == "/api/settings/templates":
                 return self.handle_create_waba_template(conn)
             if path == "/api/settings/templates/reset-defaults":
@@ -396,6 +405,9 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             if re.match(r"^/api/um/teams/\d+$", path):
                 tid = int(path.rsplit("/", 1)[1])
                 return self.handle_update_team(conn, tid)
+            if re.match(r"^/api/crm/leads/\d+$", path):
+                lid = int(path.rsplit("/", 1)[1])
+                return self.handle_update_crm_lead(conn, lid)
             if path == "/api/settings/waba":
                 return self.handle_save_waba_settings(conn)
             if re.match(r"^/api/settings/templates/\d+$", path):
@@ -448,6 +460,9 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             if re.match(r"^/api/um/teams/\d+$", path):
                 tid = int(path.rsplit("/", 1)[1])
                 return self.handle_delete_team(conn, tid)
+            if re.match(r"^/api/crm/leads/\d+$", path):
+                lid = int(path.rsplit("/", 1)[1])
+                return self.handle_delete_crm_lead(conn, lid)
             if re.match(r"^/api/settings/templates/\d+$", path):
                 tid = int(path.rsplit("/", 1)[1])
                 return self.handle_delete_waba_template(conn, tid)
@@ -2427,10 +2442,554 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             "recent_events": events
         })
 
+    def _is_admin_user(self, user) -> bool:
+        return bool(user and user.get("role_slug") in ("super_admin", "admin"))
+
+    def _get_salespeople_list(self, conn) -> list[dict]:
+        rows = conn.execute(
+            """
+            SELECT u.id, u.full_name, u.email, u.status, r.name AS role_name, r.slug AS role_slug
+            FROM users u
+            JOIN roles r ON r.id = u.role_id
+            WHERE u.status IN ('Active', 'Pending')
+            ORDER BY CASE WHEN r.slug IN ('super_admin', 'admin') THEN 1 ELSE 0 END, lower(u.full_name) ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def _serialize_crm_lead(self, r) -> dict:
+        d = dict(r)
+        try:
+            settlement = json.loads(d.get("settlement_json") or "{}")
+            if not isinstance(settlement, dict):
+                settlement = {}
+        except Exception:
+            settlement = {}
+        try:
+            status_history = json.loads(d.get("status_history_json") or "[]")
+            if not isinstance(status_history, list):
+                status_history = []
+        except Exception:
+            status_history = []
+        name = d.get("name") or ""
+        words = [w for w in re.sub(r"^Dr\.\s*", "", name, flags=re.I).split() if w]
+        initials = "".join(w[0] for w in words)[:2].upper() or "LD"
+        ltype = d.get("type") or "Doctors"
+        color = "avatar-blue" if ltype == "Doctors" else ("avatar-green" if ltype == "Clinics" else "avatar-purple")
+        default_deal = 120000 if ltype == "Hospitals" else (55000 if ltype == "Clinics" else 25000)
+        deal_val = float(d.get("deal_value") if d.get("deal_value") is not None else default_deal)
+        paid_amt = float(d.get("paid_amount") or 0)
+        comm_pct = float(d.get("commission_pct") if d.get("commission_pct") is not None else 12)
+        settlement.setdefault("dealValue", deal_val)
+        settlement.setdefault("paidAmount", paid_amt)
+        settlement.setdefault("commissionPct", comm_pct)
+        return {
+            "id": d["id"],
+            "initials": initials,
+            "color": color,
+            "name": name,
+            "email": d.get("email") or "",
+            "type": ltype,
+            "specialty": d.get("specialty") or "Ayurveda",
+            "city": d.get("city") or "Kerala",
+            "phone": d.get("phone") or "",
+            "status": d.get("status") or "New Lead",
+            "badge": d.get("badge") or "badge-newlead",
+            "leadSource": d.get("lead_source") or "CSV Upload",
+            "followup": d.get("followup") or "Tomorrow, 11:00 AM",
+            "notes": d.get("notes") or "",
+            "assignedUserId": d.get("assigned_user_id"),
+            "assignedTo": d.get("assigned_to") or "Unassigned",
+            "uploadBatch": d.get("upload_batch") or "",
+            "createdDate": d.get("created_date") or (d.get("created_at") or "")[:10],
+            "statusHistory": status_history,
+            "settlement": settlement,
+        }
+
+    def _resolve_assignee(self, conn, assigned_user_id):
+        if assigned_user_id is None or str(assigned_user_id).strip() == "":
+            return None, "Unassigned"
+        try:
+            uid = int(assigned_user_id)
+        except (TypeError, ValueError):
+            raise ValueError("Invalid sales person selected.")
+        u = conn.execute("SELECT id, full_name FROM users WHERE id = ?", (uid,)).fetchone()
+        if not u:
+            raise ValueError("Selected sales person does not exist.")
+        return u["id"], u["full_name"]
+
+    def handle_list_salespeople(self, conn):
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        self.send_json(200, {
+            "is_admin": self._is_admin_user(user),
+            "salespeople": self._get_salespeople_list(conn),
+        })
+
     def handle_list_crm_leads(self, conn, qs: dict):
-        """Retrieve server-side CRM leads (including inbound WhatsApp leads)."""
-        rows = conn.execute("SELECT * FROM crm_leads ORDER BY updated_at DESC, id DESC").fetchall()
-        self.send_json(200, {"leads": [dict(r) for r in rows]})
+        """Retrieve role-scoped CRM leads: Admins see all; sales people strictly see only leads assigned to them."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+
+        is_admin = self._is_admin_user(user)
+        if is_admin:
+            assigned_filter = (qs.get("assigned_user_id", [""])[0] or "").strip()
+            if assigned_filter == "unassigned":
+                rows = conn.execute(
+                    "SELECT * FROM crm_leads WHERE assigned_user_id IS NULL ORDER BY updated_at DESC, id DESC"
+                ).fetchall()
+            elif assigned_filter.isdigit():
+                rows = conn.execute(
+                    "SELECT * FROM crm_leads WHERE assigned_user_id = ? ORDER BY updated_at DESC, id DESC",
+                    (int(assigned_filter),),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM crm_leads ORDER BY updated_at DESC, id DESC").fetchall()
+            hist_rows = conn.execute(
+                "SELECT * FROM crm_upload_history ORDER BY id DESC LIMIT 50"
+            ).fetchall()
+            camp_rows = conn.execute(
+                "SELECT * FROM crm_campaigns ORDER BY id DESC"
+            ).fetchall()
+        else:
+            # Strict per-salesperson isolation: never return leads or campaigns belonging to other sales people or unassigned pool
+            rows = conn.execute(
+                "SELECT * FROM crm_leads WHERE assigned_user_id = ? ORDER BY updated_at DESC, id DESC",
+                (user["id"],),
+            ).fetchall()
+            hist_rows = conn.execute(
+                "SELECT * FROM crm_upload_history WHERE assigned_user_id = ? ORDER BY id DESC LIMIT 50",
+                (user["id"],),
+            ).fetchall()
+            camp_rows = conn.execute(
+                "SELECT * FROM crm_campaigns WHERE owner_user_id = ? ORDER BY id DESC",
+                (user["id"],),
+            ).fetchall()
+
+        upload_history = [
+            {
+                "id": h["id"],
+                "date": h["date_label"],
+                "fileName": h["file_name"],
+                "source": h["source"],
+                "assignedTo": h["assigned_to"] or "Unassigned",
+                "imported": h["imported"],
+                "skipped": h["skipped"],
+            }
+            for h in hist_rows
+        ]
+
+        campaigns = [
+            {
+                "id": c["id"],
+                "ownerUserId": c["owner_user_id"],
+                "ownerName": c["owner_name"] or "Admin",
+                "title": c["title"],
+                "segment": c["segment"],
+                "date": c["date_label"],
+                "status": c["status"],
+                "sent": int(c["sent"] or 0),
+                "delivered": int(c["delivered"] or 0),
+                "read": int(c["read_count"] or 0),
+                "replied": int(c["replied"] or 0),
+            }
+            for c in camp_rows
+        ]
+
+        self.send_json(200, {
+            "leads": [self._serialize_crm_lead(r) for r in rows],
+            "campaigns": campaigns,
+            "is_admin": is_admin,
+            "current_user": {
+                "id": user["id"],
+                "full_name": user["full_name"],
+                "email": user["email"],
+                "role_slug": user["role_slug"],
+                "role_name": user["role_name"],
+            },
+            "salespeople": self._get_salespeople_list(conn) if is_admin else [],
+            "upload_history": upload_history,
+        })
+
+    def handle_create_crm_campaign(self, conn):
+        """Launch and persist a per-user WhatsApp campaign scoped to the logged-in user."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        body = self.read_json_body()
+        title = str(body.get("title") or "").strip()
+        if not title:
+            raise ValueError("Campaign title is required.")
+        segment = str(body.get("segment") or "Doctors").strip()
+        template_text = str(body.get("template") or "").strip()
+
+        is_admin = self._is_admin_user(user)
+        # Count ONLY leads accessible to this user
+        if is_admin:
+            if segment in ("Doctors", "Clinics", "Hospitals"):
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM crm_leads WHERE type = ?", (segment,)).fetchone()["c"]
+            else:
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM crm_leads").fetchone()["c"]
+        else:
+            if segment in ("Doctors", "Clinics", "Hospitals"):
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM crm_leads WHERE assigned_user_id = ? AND type = ?", (user["id"], segment)).fetchone()["c"]
+            else:
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM crm_leads WHERE assigned_user_id = ?", (user["id"],)).fetchone()["c"]
+
+        sent = int(cnt or 0)
+        if sent <= 0:
+            raise ValueError(f"You have 0 assigned leads in '{segment}'. Ask your Admin to assign leads before launching a campaign.")
+
+        delivered = max(1, round(sent * 0.92)) if sent > 1 else sent
+        read_count = round(delivered * 0.78)
+        replied = round(read_count * 0.18)
+        now = db.utc_now_iso()
+        date_label = datetime.now().strftime("%b %d, %Y")
+
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO crm_campaigns (owner_user_id, owner_name, title, segment, date_label, status, sent, delivered, read_count, replied, template_text, created_at)
+                VALUES (?, ?, ?, ?, ?, 'Completed', ?, ?, ?, ?, ?, ?)
+                """,
+                (user["id"], user["full_name"], title, segment, date_label, sent, delivered, read_count, replied, template_text, now),
+            )
+            cid = cur.lastrowid
+            db.log_activity(conn, user["id"], user["full_name"], "CAMPAIGN_LAUNCHED", "campaigns", str(cid), f"Launched campaign '{title}' to {sent} {segment}", self.client_ip())
+
+        self.send_json(201, {
+            "message": f"WhatsApp Campaign '{title}' launched to {sent} {segment.lower()}!",
+            "campaign": {
+                "id": cid,
+                "ownerUserId": user["id"],
+                "ownerName": user["full_name"],
+                "title": title,
+                "segment": segment,
+                "date": date_label,
+                "status": "Completed",
+                "sent": sent,
+                "delivered": delivered,
+                "read": read_count,
+                "replied": replied,
+            },
+        })
+
+    def handle_create_crm_lead(self, conn):
+        """Admin-only: freshly add a single lead and assign it to a sales person."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        if not self._is_admin_user(user):
+            self.send_json(403, {"error": "Only Admin / Super Admin can add and assign fresh leads."})
+            return
+
+        body = self.read_json_body()
+        name = str(body.get("name") or "").strip()
+        phone = str(body.get("phone") or "").strip()
+        if not name or not phone:
+            raise ValueError("Lead Name and Phone Number are required.")
+
+        ltype = str(body.get("type") or "Doctors").strip()
+        if ltype not in ("Doctors", "Clinics", "Hospitals"):
+            ltype = "Doctors"
+        email = str(body.get("email") or "").strip()
+        specialty = str(body.get("specialty") or "Ayurveda").strip()
+        city = str(body.get("city") or "Kerala").strip()
+        status = str(body.get("status") or "New Lead").strip()
+        badge_map = {
+            "New Lead": "badge-newlead",
+            "Contacted": "badge-contacted",
+            "Interested": "badge-interested",
+            "Meeting": "badge-meeting",
+            "Onboarded": "badge-completed",
+            "Lost": "badge-lost",
+        }
+        if status not in badge_map:
+            status = "New Lead"
+        badge = badge_map[status]
+        followup = str(body.get("followup") or "Today, 5:00 PM").strip()
+        lead_source = str(body.get("leadSource") or "Manual Entry").strip()
+        assigned_uid, assigned_name = self._resolve_assignee(conn, body.get("assigned_user_id"))
+
+        default_deal = 120000 if ltype == "Hospitals" else (55000 if ltype == "Clinics" else 25000)
+        deal_val = float(body.get("dealValue") or default_deal)
+        paid_amt = float(body.get("paidAmount") or 0)
+        now = db.utc_now_iso()
+        today_str = now[:10]
+        hist_json = json.dumps([{"status": status, "date": today_str, "note": f"Fresh lead assigned to {assigned_name} by {user['full_name']}"}])
+        settle_json = json.dumps({"dealValue": deal_val, "paidAmount": paid_amt, "commissionPct": 12})
+
+        existing = db.find_lead_by_phone(conn, phone)
+        if existing:
+            if existing["assigned_user_id"] and assigned_uid and existing["assigned_user_id"] != assigned_uid:
+                self.send_json(409, {
+                    "error": f"Phone {phone} is already assigned to {existing['assigned_to'] or 'another sales person'}. Reassign it from Leads & Status instead."
+                })
+                return
+            with conn:
+                conn.execute(
+                    """
+                    UPDATE crm_leads
+                    SET name = ?, email = ?, type = ?, specialty = ?, city = ?, phone = ?, status = ?, badge = ?,
+                        followup = ?, assigned_user_id = ?, assigned_to = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (name, email, ltype, specialty, city, phone, status, badge, followup, assigned_uid, assigned_name, now, existing["id"]),
+                )
+            row = conn.execute("SELECT * FROM crm_leads WHERE id = ?", (existing["id"],)).fetchone()
+            self.send_json(200, {"message": f"Updated lead '{name}' for {assigned_name}.", "lead": self._serialize_crm_lead(row)})
+            return
+
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO crm_leads (
+                    name, email, type, specialty, city, phone, status, badge, lead_source, followup,
+                    assigned_user_id, assigned_to, deal_value, paid_amount, commission_pct,
+                    settlement_json, status_history_json, created_date, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 12, ?, ?, ?, ?, ?)
+                """,
+                (
+                    name, email, ltype, specialty, city, phone, status, badge, lead_source, followup,
+                    assigned_uid, assigned_name, deal_val, paid_amt, settle_json, hist_json, today_str, now, now,
+                ),
+            )
+            lid = cur.lastrowid
+            db.log_activity(conn, user["id"], user["full_name"], "LEAD_ASSIGNED", "leads", str(lid), f"Added lead '{name}' assigned to {assigned_name}", self.client_ip())
+        row = conn.execute("SELECT * FROM crm_leads WHERE id = ?", (lid,)).fetchone()
+        self.send_json(201, {"message": f"Added lead '{name}' and assigned to {assigned_name}!", "lead": self._serialize_crm_lead(row)})
+
+    def handle_bulk_upload_crm_leads(self, conn):
+        """Admin-only: bulk upload fresh leads directly to a selected sales person."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        if not self._is_admin_user(user):
+            self.send_json(403, {"error": "Only Admin / Super Admin can upload and assign fresh leads."})
+            return
+
+        body = self.read_json_body()
+        leads_in = body.get("leads")
+        if not isinstance(leads_in, list) or len(leads_in) == 0:
+            raise ValueError("No valid lead rows provided.")
+
+        assigned_uid, assigned_name = self._resolve_assignee(conn, body.get("assigned_user_id"))
+        if assigned_uid is None:
+            raise ValueError("Please select a Sales Person to assign these fresh leads to.")
+
+        file_name = str(body.get("file_name") or "Uploaded Batch").strip()
+        source_label = str(body.get("source_label") or "CSV Upload").strip()
+        badge_map = {
+            "New Lead": "badge-newlead",
+            "Contacted": "badge-contacted",
+            "Interested": "badge-interested",
+            "Meeting": "badge-meeting",
+            "Onboarded": "badge-completed",
+            "Lost": "badge-lost",
+        }
+        now = db.utc_now_iso()
+        today_str = now[:10]
+        added_count = 0
+        updated_count = 0
+        skipped_other_owner = 0
+        skipped_invalid = 0
+
+        with conn:
+            for item in leads_in:
+                if not isinstance(item, dict):
+                    skipped_invalid += 1
+                    continue
+                name = str(item.get("name") or "").strip()
+                if not name:
+                    skipped_invalid += 1
+                    continue
+                email = str(item.get("email") or "").strip()
+                phone = str(item.get("phone") or "").strip()
+                if not phone:
+                    phone = f"+91 98470 {str(abs(hash(name + now)) % 100000).zfill(5)}"
+                ltype = str(item.get("type") or "Doctors").strip()
+                if ltype not in ("Doctors", "Clinics", "Hospitals"):
+                    ltype = "Doctors"
+                specialty = str(item.get("specialty") or "Ayurveda").strip()
+                city = str(item.get("city") or "Kerala").strip()
+                status = str(item.get("status") or "New Lead").strip()
+                if status not in badge_map:
+                    status = "New Lead"
+                badge = badge_map[status]
+                followup = str(item.get("followup") or "Tomorrow, 11:00 AM").strip()
+                default_deal = 120000 if ltype == "Hospitals" else (55000 if ltype == "Clinics" else 25000)
+                deal_val = float(item.get("dealValue") or default_deal)
+                paid_amt = float(item.get("paidAmount") or 0)
+
+                existing = db.find_lead_by_phone(conn, phone)
+                if existing:
+                    if existing["assigned_user_id"] is not None and existing["assigned_user_id"] != assigned_uid:
+                        # Protect existing salesperson's active lead from being stolen or leaked
+                        skipped_other_owner += 1
+                        continue
+                    conn.execute(
+                        """
+                        UPDATE crm_leads
+                        SET name = ?, email = ?, type = ?, specialty = ?, city = ?, status = ?, badge = ?,
+                            followup = ?, assigned_user_id = ?, assigned_to = ?, upload_batch = ?, updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (name, email, ltype, specialty, city, status, badge, followup, assigned_uid, assigned_name, file_name, now, existing["id"]),
+                    )
+                    updated_count += 1
+                else:
+                    hist_json = json.dumps([{"status": status, "date": today_str, "note": f"Fresh lead uploaded & assigned to {assigned_name} ({file_name})"}])
+                    settle_json = json.dumps({"dealValue": deal_val, "paidAmount": paid_amt, "commissionPct": 12})
+                    conn.execute(
+                        """
+                        INSERT INTO crm_leads (
+                            name, email, type, specialty, city, phone, status, badge, lead_source, followup,
+                            assigned_user_id, assigned_to, upload_batch, deal_value, paid_amount, commission_pct,
+                            settlement_json, status_history_json, created_date, created_at, updated_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 12, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            name, email, ltype, specialty, city, phone, status, badge, source_label, followup,
+                            assigned_uid, assigned_name, file_name, deal_val, paid_amt, settle_json, hist_json, today_str, now, now,
+                        ),
+                    )
+                    added_count += 1
+
+            date_label = now[:16].replace("T", " ")
+            conn.execute(
+                """
+                INSERT INTO crm_upload_history (date_label, file_name, source, assigned_user_id, assigned_to, imported, skipped, uploaded_by_user_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (date_label, file_name, source_label, assigned_uid, assigned_name, added_count + updated_count, skipped_other_owner + skipped_invalid, user["id"], now),
+            )
+            db.log_activity(
+                conn, user["id"], user["full_name"], "LEADS_BULK_ASSIGNED", "leads", str(assigned_uid),
+                f"Uploaded '{file_name}' to {assigned_name}: {added_count} added, {updated_count} updated, {skipped_other_owner} skipped (other owner)",
+                self.client_ip(),
+            )
+
+        msg = f"Assigned {added_count + updated_count} fresh lead(s) to {assigned_name}!"
+        if skipped_other_owner > 0:
+            msg += f" ({skipped_other_owner} skipped because they already belong to another sales person.)"
+        self.send_json(200, {
+            "message": msg,
+            "addedCount": added_count,
+            "updatedCount": updated_count,
+            "skippedOtherOwner": skipped_other_owner,
+            "skippedCount": skipped_other_owner + skipped_invalid,
+            "assignedTo": assigned_name,
+        })
+
+    def handle_update_crm_lead(self, conn, lid: int):
+        """Update a lead. Non-admins can ONLY update their own assigned leads and cannot reassign ownership."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        existing = conn.execute("SELECT * FROM crm_leads WHERE id = ?", (lid,)).fetchone()
+        if not existing:
+            self.send_json(404, {"error": "Lead not found."})
+            return
+
+        is_admin = self._is_admin_user(user)
+        if not is_admin and existing["assigned_user_id"] != user["id"]:
+            self.send_json(403, {"error": "You can only update leads assigned to your own account."})
+            return
+
+        body = self.read_json_body()
+        badge_map = {
+            "New Lead": "badge-newlead",
+            "Contacted": "badge-contacted",
+            "Interested": "badge-interested",
+            "Meeting": "badge-meeting",
+            "Onboarded": "badge-completed",
+            "Lost": "badge-lost",
+        }
+
+        name = str(body["name"]).strip() if "name" in body and body["name"] is not None else existing["name"]
+        email = str(body["email"]).strip() if "email" in body and body["email"] is not None else (existing["email"] or "")
+        ltype = str(body["type"]).strip() if "type" in body and body["type"] in ("Doctors", "Clinics", "Hospitals") else existing["type"]
+        specialty = str(body["specialty"]).strip() if "specialty" in body and body["specialty"] is not None else existing["specialty"]
+        city = str(body["city"]).strip() if "city" in body and body["city"] is not None else existing["city"]
+        phone = str(body["phone"]).strip() if "phone" in body and body["phone"] is not None else existing["phone"]
+        status = str(body["status"]).strip() if "status" in body and body["status"] in badge_map else existing["status"]
+        badge = badge_map.get(status, existing["badge"])
+        followup = str(body["followup"]).strip() if "followup" in body and body["followup"] is not None else existing["followup"]
+        notes = str(body["notes"]).strip() if "notes" in body and body["notes"] is not None else (existing["notes"] or "")
+
+        assigned_uid = existing["assigned_user_id"]
+        assigned_name = existing["assigned_to"] or "Unassigned"
+        if "assigned_user_id" in body:
+            if not is_admin:
+                self.send_json(403, {"error": "Only Admin / Super Admin can reassign leads."})
+                return
+            assigned_uid, assigned_name = self._resolve_assignee(conn, body.get("assigned_user_id"))
+
+        settlement_json = existing["settlement_json"] or "{}"
+        deal_value = existing["deal_value"]
+        paid_amount = existing["paid_amount"]
+        commission_pct = existing["commission_pct"]
+        if isinstance(body.get("settlement"), dict):
+            s_obj = body["settlement"]
+            deal_value = float(s_obj.get("dealValue", deal_value or 25000))
+            paid_amount = float(s_obj.get("paidAmount", paid_amount or 0))
+            commission_pct = float(s_obj.get("commissionPct", commission_pct or 12))
+            settlement_json = json.dumps(s_obj)
+
+        status_history_json = existing["status_history_json"] or "[]"
+        if isinstance(body.get("statusHistory"), list):
+            status_history_json = json.dumps(body["statusHistory"])
+
+        now = db.utc_now_iso()
+        with conn:
+            conn.execute(
+                """
+                UPDATE crm_leads
+                SET name = ?, email = ?, type = ?, specialty = ?, city = ?, phone = ?, status = ?, badge = ?,
+                    followup = ?, notes = ?, assigned_user_id = ?, assigned_to = ?,
+                    deal_value = ?, paid_amount = ?, commission_pct = ?,
+                    settlement_json = ?, status_history_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    name, email, ltype, specialty, city, phone, status, badge,
+                    followup, notes, assigned_uid, assigned_name,
+                    deal_value, paid_amount, commission_pct,
+                    settlement_json, status_history_json, now, lid,
+                ),
+            )
+            if "assigned_user_id" in body and assigned_uid != existing["assigned_user_id"]:
+                db.log_activity(conn, user["id"], user["full_name"], "LEAD_REASSIGNED", "leads", str(lid), f"Assigned lead '{name}' to {assigned_name}", self.client_ip())
+
+        row = conn.execute("SELECT * FROM crm_leads WHERE id = ?", (lid,)).fetchone()
+        self.send_json(200, {"message": f"Updated lead '{name}'.", "lead": self._serialize_crm_lead(row)})
+
+    def handle_delete_crm_lead(self, conn, lid: int):
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        if not self._is_admin_user(user):
+            self.send_json(403, {"error": "Only Admin / Super Admin can delete leads."})
+            return
+        existing = conn.execute("SELECT * FROM crm_leads WHERE id = ?", (lid,)).fetchone()
+        if not existing:
+            self.send_json(404, {"error": "Lead not found."})
+            return
+        with conn:
+            conn.execute("DELETE FROM crm_leads WHERE id = ?", (lid,))
+            db.log_activity(conn, user["id"], user["full_name"], "LEAD_DELETED", "leads", str(lid), f"Deleted lead '{existing['name']}'", self.client_ip())
+        self.send_json(200, {"message": f"Deleted lead '{existing['name']}'."})
 
     def handle_verify_waba_webhook(self, conn):
         """Self-test the local /api/whatsapp/webhook handshake using the saved verify token."""

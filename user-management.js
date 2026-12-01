@@ -63,12 +63,11 @@
 
   function can(moduleKey, action) {
     if (!umState.authenticated || !umState.user) return false;
-    if (umState.user.role_slug === 'super_admin' || umState.user.role_slug === 'admin') return true;
+    if (umState.user.role_slug === 'super_admin') return true;
     if (umState.permissions?.[moduleKey]?.[action] !== undefined) {
       return Boolean(umState.permissions[moduleKey][action]);
     }
-    // Common access fallback: all authenticated CRM team members have common access
-    return true;
+    return false;
   }
 
   function buildWindowedPages(currentPage, totalPages) {
@@ -833,8 +832,8 @@
                           </button>
                           <button type="button" class="action-pill-btn" data-um-reset-pw="${u.id}" title="Generate password reset link">Reset PW</button>
                         ` : ''}
-                        ${can('user_management', 'delete') && u.id !== umState.user.id ? `
-                          <button type="button" class="action-pill-btn" style="color:#b91c1c;border-color:#fecaca;" data-um-delete="${u.id}" data-um-name="${esc(u.full_name)}">Delete</button>
+                        ${can('user_management', 'delete') ? `
+                          <button type="button" class="action-pill-btn pill-red" data-um-delete="${u.id}" data-um-name="${esc(u.full_name)}" title="${u.id === umState.user.id ? 'Current signed-in account' : 'Delete user'}">Delete</button>
                         ` : ''}
                       </div>
                     </td>
@@ -2164,9 +2163,14 @@
                     <td><strong>${r.user_count}</strong></td>
                     <td><span class="status-badge badge-onboarded">${counts.modulesWithView}/${umState.modules.length} modules</span></td>
                     <td>
-                      ${can('user_management', 'edit') && r.slug !== 'super_admin'
-                        ? `<button type="button" class="action-pill-btn" data-tm-role-edit="${r.id}">Configure</button>`
-                        : `<span class="entity-sub">${r.slug === 'super_admin' ? 'Full Access' : 'Read Only'}</span>`}
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        ${can('user_management', 'edit') && r.slug !== 'super_admin'
+                          ? `<button type="button" class="action-pill-btn" data-tm-role-edit="${r.id}">Configure</button>`
+                          : `<span class="entity-sub">${r.slug === 'super_admin' ? 'Full Access' : 'Read Only'}</span>`}
+                        ${!r.is_system && can('user_management', 'delete')
+                          ? `<button type="button" class="action-pill-btn pill-red" data-tm-role-delete="${r.id}" data-tm-role-name="${esc(r.name)}">Delete</button>`
+                          : ''}
+                      </div>
                     </td>
                   </tr>
                 `; }).join('')}
@@ -2281,6 +2285,35 @@
         if (r) openRoleModal(r);
       });
     });
+    container.querySelectorAll('[data-tm-role-delete]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rid = Number(btn.getAttribute('data-tm-role-delete'));
+        const rName = btn.getAttribute('data-tm-role-name') || 'this role';
+        openModal(`
+          <div class="modal-header">
+            <h3>Delete Custom Role</h3>
+            <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+          </div>
+          <p style="font-size:13.5px;color:#334155;">Are you sure you want to delete custom role <strong>${esc(rName)}</strong>? Roles with assigned users cannot be deleted until users are reassigned.</p>
+          <div id="umDelRoleErr" style="margin-top:10px;"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+            <button type="button" class="btn btn-primary" style="background:#dc2626;" id="umConfirmTmRoleDelBtn">Delete Role</button>
+          </div>
+        `, false);
+        document.getElementById('umConfirmTmRoleDelBtn')?.addEventListener('click', async () => {
+          try {
+            const out = await api(`/api/um/roles/${rid}`, { method: 'DELETE' });
+            closeModal();
+            umState.toastFn(out.message);
+            await rerenderActiveContainer();
+          } catch (err) {
+            const errEl = document.getElementById('umDelRoleErr');
+            if (errEl) errEl.innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
+          }
+        });
+      });
+    });
     container.querySelectorAll('[data-tm-dept-edit]').forEach(btn => {
       btn.addEventListener('click', () => {
         const dep = umState.departments.find(x => x.id === Number(btn.getAttribute('data-tm-dept-edit')));
@@ -2314,6 +2347,45 @@
     'settings': 'settings',
   };
 
+  const VIEW_ORDER = [
+    'dashboard',
+    'leads',
+    'settlements',
+    'leads-reports',
+    'followups',
+    'partners-all',
+    'doctors',
+    'clinics',
+    'hospitals',
+    'campaigns',
+    'reports',
+    'leads-upload',
+    'automation',
+    'user-management',
+    'team',
+    'settings',
+  ];
+
+  function canViewPage(viewKey) {
+    if (!viewKey || viewKey === 'login' || viewKey === 'signout') return true;
+    if (!umState.authenticated || !umState.user) return true;
+    if (umState.user.role_slug === 'super_admin') return true;
+    if (viewKey === 'leads-upload' && umState.user.role_slug !== 'admin') return false;
+    if (viewKey === 'partners-all') {
+      return can('partners', 'view') || can('doctors', 'view') || can('clinics', 'view') || can('hospitals', 'view');
+    }
+    const mod = VIEW_TO_MODULE[viewKey];
+    if (!mod) return true;
+    return can(mod, 'view');
+  }
+
+  function getFirstAllowedView() {
+    for (const v of VIEW_ORDER) {
+      if (canViewPage(v)) return v;
+    }
+    return 'login';
+  }
+
   window.AyushUserManagement = {
     init({ toastFn, modalBackdrop, modalContent }) {
       if (toastFn) umState.toastFn = toastFn;
@@ -2327,6 +2399,13 @@
     setActiveTab(tab) {
       umState.activeTab = tab || 'users';
     },
+    getActiveTab() {
+      return umState.activeTab || 'users';
+    },
+    canView(viewKey) {
+      return canViewPage(viewKey);
+    },
+    getFirstAllowedView,
     getCurrentUser() {
       return umState.authenticated ? umState.user : null;
     },
@@ -2343,17 +2422,21 @@
     },
     checkViewAccess(viewKey, containerEl) {
       if (!umState.authenticated || !umState.user) return true;
-      if (viewKey === 'user-management' || viewKey === 'login') return true;
-      const mod = VIEW_TO_MODULE[viewKey];
-      if (!mod) return true;
-      if (can(mod, 'view')) return true;
+      if (viewKey === 'login' || viewKey === 'signout') return true;
+      if (viewKey === 'user-management') {
+        const hashAction = parseHashAction();
+        if (hashAction || umState.activeTab === 'profile') return true;
+      }
+      if (canViewPage(viewKey)) return true;
       if (containerEl) {
+        const mod = VIEW_TO_MODULE[viewKey] || viewKey;
+        const fallback = getFirstAllowedView();
         containerEl.innerHTML = `
           <div class="panel-card" style="margin:20px;padding:24px;border-radius:12px;background:#fff;border:1px solid #fee2e2;">
             <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
               <div class="panel-title"><h2 style="color:#b91c1c;font-size:18px;">Access Restricted (403)</h2></div>
               <div style="display:flex;gap:8px;">
-                <button type="button" class="btn btn-primary" onclick="window.location.hash='#dashboard'">Return to Dashboard</button>
+                <button type="button" class="btn btn-primary" onclick="window.location.hash='#${esc(fallback)}'">Go Back</button>
                 <button type="button" class="btn btn-outline" id="umDeniedSignOutBtn">Sign Out (${esc(umState.user.full_name)})</button>
               </div>
             </div>
