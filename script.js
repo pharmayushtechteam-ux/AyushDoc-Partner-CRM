@@ -162,6 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : [{ status, date: createdDate, note: 'Lead recorded in AyushDoc+ CRM' }],
       settlement: {
         ...metrics,
+        reportStatus: existingSettlement.reportStatus || (metrics.settlementStatus === 'Settled' ? 'Submitted' : 'Pending'),
         paymentMode: existingSettlement.paymentMode || (defaultTx[0]?.mode || ''),
         utrNumber: existingSettlement.utrNumber || (defaultTx[0]?.utr || ''),
         settledDate: existingSettlement.settledDate || (metrics.settlementStatus === 'Settled' ? createdDate : ''),
@@ -190,28 +191,24 @@ document.addEventListener('DOMContentLoaded', () => {
     return out;
   }
 
-  // Load saved partners/campaigns/uploads from localStorage if available
-  const savedPartners = JSON.parse(localStorage.getItem('ayush_crm_partners') || 'null');
-  const savedCampaigns = JSON.parse(localStorage.getItem('ayush_crm_campaigns') || 'null');
-  const savedUploads = JSON.parse(localStorage.getItem('ayush_crm_uploads') || 'null');
-  const normalizedInitialPartners = (savedPartners || defaultPartners).map((p, i) => normalizePartner(p, i));
-  const cleanedInitialPartners = deduplicatePartners(normalizedInitialPartners);
-  if (savedPartners && cleanedInitialPartners.length !== savedPartners.length) {
-    localStorage.setItem('ayush_crm_partners', JSON.stringify(cleanedInitialPartners));
-  }
-
-  const defaultUploadHistory = [
-    { id: 1, date: '2026-11-22 10:15 AM', fileName: 'kerala_ayurveda_doctors_nov.csv', source: 'CSV Upload', imported: 8, skipped: 1 },
-    { id: 2, date: '2026-11-15 04:40 PM', fileName: 'kochi_clinics_batch.csv', source: 'CSV Upload', imported: 5, skipped: 0 }
-  ];
+  // Leads & campaigns are strictly server-scoped per authenticated user in SQLite (/api/crm/leads)
+  try {
+    localStorage.removeItem('ayush_crm_partners');
+    localStorage.removeItem('ayush_crm_campaigns');
+  } catch (_) {}
 
   const state = {
     currentView: 'dashboard',
+    isAdmin: false,
+    currentUser: null,
+    salespeople: [],
+    leadsLoaded: false,
+    uploadAssignUserId: '',
     counts: {
-      total: 1248,
-      doctors: 876,
-      clinics: 258,
-      hospitals: 114
+      total: 0,
+      doctors: 0,
+      clinics: 0,
+      hospitals: 0
     },
     pagination: {
       dashFollowupsPage: 1,
@@ -241,6 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
       status: 'All',
       category: 'All',
       settlement: 'All',
+      assignee: 'All',
       sortBy: 'default',
       search: '',
       onlyLatestBatch: false
@@ -261,9 +259,9 @@ document.addEventListener('DOMContentLoaded', () => {
     pendingUploadFileName: '',
     lastUploadedBatch: null,
     pasteCsvText: '',
-    partners: cleanedInitialPartners,
-    campaigns: savedCampaigns || defaultCampaigns,
-    uploadHistory: savedUploads || defaultUploadHistory,
+    partners: [],
+    campaigns: [],
+    uploadHistory: [],
     team: defaultTeam,
     automations: [
       { id: 1, title: 'Instant WhatsApp Welcome on New Lead', desc: 'Automatically send an official WABA brochure & onboarding link when a new Doctor/Clinic lead is added.', enabled: true },
@@ -274,9 +272,201 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   function persistState() {
-    localStorage.setItem('ayush_crm_partners', JSON.stringify(state.partners));
-    localStorage.setItem('ayush_crm_campaigns', JSON.stringify(state.campaigns));
-    localStorage.setItem('ayush_crm_uploads', JSON.stringify(state.uploadHistory));
+    // Leads & campaigns persist authoritatively in SQLite per user
+  }
+
+  async function syncPartnerToServer(partner, extraPayload = {}) {
+    if (!partner || !partner.id) return;
+    try {
+      await fetchJson(`/api/crm/leads/${partner.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: partner.name,
+          email: partner.email || '',
+          type: partner.type,
+          specialty: partner.specialty,
+          city: partner.city,
+          phone: partner.phone,
+          status: partner.status,
+          followup: partner.followup,
+          notes: partner.notes || '',
+          settlement: partner.settlement,
+          statusHistory: partner.statusHistory || [],
+          ...extraPayload
+        })
+      });
+    } catch (err) {
+      console.warn('Could not sync lead to server:', err.message);
+    }
+  }
+
+  const VIEW_TO_PERM_MODULE = {
+    'dashboard': 'dashboard',
+    'partners-all': 'partners',
+    'doctors': 'doctors',
+    'clinics': 'clinics',
+    'hospitals': 'hospitals',
+    'leads': 'leads',
+    'leads-upload': 'leads_upload',
+    'settlements': 'settlements',
+    'leads-reports': 'leads_reports',
+    'followups': 'followups',
+    'campaigns': 'campaigns',
+    'reports': 'campaign_reports',
+    'automation': 'automation',
+    'user-management': 'user_management',
+    'team': 'team_roles',
+    'settings': 'settings',
+  };
+
+  const VIEW_FALLBACK_ORDER = [
+    'dashboard',
+    'leads',
+    'settlements',
+    'leads-reports',
+    'followups',
+    'partners-all',
+    'doctors',
+    'clinics',
+    'hospitals',
+    'campaigns',
+    'reports',
+    'leads-upload',
+    'automation',
+    'user-management',
+    'team',
+    'settings',
+  ];
+
+  function getAuthPermissionsSnapshot() {
+    const umAuth = window.AyushUserManagement?.getAuthState?.();
+    if (umAuth && umAuth.authenticated && umAuth.user) {
+      return { authenticated: true, user: umAuth.user, permissions: umAuth.permissions || {} };
+    }
+    if (state.authAuthenticated && state.authUser) {
+      return { authenticated: true, user: state.authUser, permissions: state.authPermissions || {} };
+    }
+    return { authenticated: false, user: null, permissions: {} };
+  }
+
+  function canAccessView(viewKey, { allowOwnProfile = false } = {}) {
+    if (!viewKey || viewKey === 'login' || viewKey === 'signout') return true;
+    const auth = getAuthPermissionsSnapshot();
+    if (!auth.authenticated || !auth.user) return true;
+    if (auth.user.role_slug === 'super_admin') return true;
+    if (viewKey === 'user-management' && allowOwnProfile) {
+      const h = (window.location.hash || '').toLowerCase();
+      if (h.startsWith('#activate') || h.startsWith('#reset-password')) return true;
+      if (window.AyushUserManagement?.getActiveTab?.() === 'profile') return true;
+    }
+    const perms = auth.permissions || {};
+    if (viewKey === 'leads-upload' && auth.user.role_slug !== 'admin') {
+      return false;
+    }
+    if (viewKey === 'partners-all') {
+      return Boolean(perms.partners?.view || perms.doctors?.view || perms.clinics?.view || perms.hospitals?.view);
+    }
+    const mod = VIEW_TO_PERM_MODULE[viewKey];
+    if (!mod) return true;
+    return Boolean(perms[mod]?.view);
+  }
+
+  function getFirstAllowedView() {
+    for (const v of VIEW_FALLBACK_ORDER) {
+      if (canAccessView(v)) return v;
+    }
+    return 'login';
+  }
+
+  function syncSidebarPermissions() {
+    const auth = getAuthPermissionsSnapshot();
+    const enforce = Boolean(auth.authenticated && auth.user);
+
+    document.querySelectorAll('.sidebar-nav [data-view]').forEach(el => {
+      const v = el.getAttribute('data-view');
+      if (!v || v === 'login' || v === 'signout') {
+        el.style.display = '';
+        return;
+      }
+      if (v === 'partners-all') return; // Handled below with its nav-group
+      el.style.display = (!enforce || canAccessView(v)) ? '' : 'none';
+    });
+
+    // Handle Partners parent group + Doctors/Clinics/Hospitals submenu
+    const partnersGroup = document.getElementById('partnersToggle')?.closest('.nav-group');
+    if (partnersGroup) {
+      const canDoctors = !enforce || canAccessView('doctors');
+      const canClinics = !enforce || canAccessView('clinics');
+      const canHospitals = !enforce || canAccessView('hospitals');
+      const canAnyPartner = !enforce || canAccessView('partners-all') || canDoctors || canClinics || canHospitals;
+      partnersGroup.style.display = canAnyPartner ? '' : 'none';
+    }
+
+    // Hide WABA "Manage Integration" button if user lacks Settings access
+    const manageWabaBtn = document.getElementById('manageWabaBtn');
+    if (manageWabaBtn) {
+      manageWabaBtn.style.display = (!enforce || canAccessView('settings')) ? '' : 'none';
+    }
+
+    // If user is currently standing on a restricted view (e.g., direct URL hash), redirect out immediately
+    if (enforce && state.currentView && !canAccessView(state.currentView, { allowOwnProfile: true })) {
+      const fallback = getFirstAllowedView();
+      if (fallback && fallback !== state.currentView) {
+        if (window.history?.replaceState) {
+          window.history.replaceState(null, '', '#' + fallback);
+        } else {
+          window.location.hash = '#' + fallback;
+        }
+        switchView(fallback);
+      }
+    }
+  }
+
+  function syncRoleScopedControls() {
+    const addBtn = document.getElementById('openAddPartnerBtn');
+    if (addBtn) {
+      addBtn.style.display = state.isAdmin ? '' : 'none';
+    }
+    syncSidebarPermissions();
+  }
+
+  async function loadScopedLeadsFromServer(silent = false) {
+    try {
+      const res = await fetchJson('/api/crm/leads');
+      state.isAdmin = Boolean(res.is_admin);
+      state.currentUser = res.current_user || null;
+      state.salespeople = Array.isArray(res.salespeople) ? res.salespeople : [];
+      state.uploadHistory = Array.isArray(res.upload_history) ? res.upload_history : [];
+      state.campaigns = Array.isArray(res.campaigns) ? res.campaigns : [];
+      state.partners = (res.leads || []).map((p, i) => normalizePartner(p, i));
+      state.leadsLoaded = true;
+      if (!state.reportsModeUserSelected) {
+        state.reportsMode = state.partners.length > 0 ? 'leads' : 'campaigns';
+      }
+
+      // Default Admin's upload assignee to first non-admin salesperson if not yet selected
+      if (state.isAdmin && !state.uploadAssignUserId && state.salespeople.length > 0) {
+        const firstSales = state.salespeople.find(u => u.role_slug !== 'super_admin' && u.role_slug !== 'admin') || state.salespeople[0];
+        if (firstSales) state.uploadAssignUserId = String(firstSales.id);
+      }
+
+      syncRoleScopedControls();
+      syncDashboardCounts();
+      renderDashboardFollowups();
+      renderDashboardCampaigns();
+      if (!silent) refreshCurrentView();
+    } catch (_) {
+      state.partners = [];
+      state.campaigns = [];
+      state.isAdmin = false;
+      state.salespeople = [];
+      state.uploadHistory = [];
+      state.leadsLoaded = true;
+      syncRoleScopedControls();
+      syncDashboardCounts();
+      renderDashboardFollowups();
+      renderDashboardCampaigns();
+    }
   }
 
   function updateLeadStatus(partnerId, newStatus, note = '', preserveFollowup = false) {
@@ -293,6 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
       note: note || `Status updated from ${prevStatus} to ${newStatus}`
     });
     persistState();
+    syncPartnerToServer(partner);
     syncDashboardCounts();
     renderDashboardFollowups();
   }
@@ -300,6 +491,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function refreshCurrentView() {
     syncDashboardCounts();
     renderDashboardFollowups();
+    renderDashboardCampaigns();
     if (state.currentView === 'leads') renderLeadsView();
     else if (state.currentView === 'settlements') renderSettlementsView();
     else if (state.currentView === 'leads-reports') renderLeadsReportsView();
@@ -309,6 +501,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (state.currentView === 'clinics') renderPartnersView('Clinics', globalSearchInput?.value?.trim() || '');
     else if (state.currentView === 'hospitals') renderPartnersView('Hospitals', globalSearchInput?.value?.trim() || '');
     else if (state.currentView === 'followups') renderFollowupsView();
+    else if (state.currentView === 'campaigns') renderCampaignsView('All');
+    else if (state.currentView === 'reports') renderReportsView();
   }
 
   function syncDashboardCounts() {
@@ -316,12 +510,145 @@ document.addEventListener('DOMContentLoaded', () => {
       const el = document.getElementById(id);
       if (el) el.textContent = val.toLocaleString();
     };
+    state.counts.total = state.partners.length;
+    state.counts.doctors = state.partners.filter(p => p.type === 'Doctors').length;
+    state.counts.clinics = state.partners.filter(p => p.type === 'Clinics').length;
+    state.counts.hospitals = state.partners.filter(p => p.type === 'Hospitals').length;
+
+    setEl('kpiTotalPartners', state.counts.total);
+    setEl('kpiDoctors', state.counts.doctors);
+    setEl('kpiClinics', state.counts.clinics);
+    setEl('kpiHospitals', state.counts.hospitals);
+
     const countByStatus = (st) => state.partners.filter(p => p.status === st).length;
     setEl('pipeNewLeads', countByStatus('New Lead'));
     setEl('pipeContacted', countByStatus('Contacted'));
     setEl('pipeInterested', countByStatus('Interested'));
     setEl('pipeMeeting', countByStatus('Meeting'));
     setEl('pipeOnboarded', countByStatus('Onboarded'));
+
+    renderDashboardGrowthChart();
+  }
+
+  function renderDashboardGrowthChart() {
+    const svg = document.getElementById('partnerGrowthSvg');
+    if (!svg) return;
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: monthNames[d.getMonth()],
+        added: 0,
+        total: 0,
+      });
+    }
+
+    const firstKey = months[0].key;
+    let baselineBefore = 0;
+    (state.partners || []).forEach(p => {
+      const raw = String(p.createdDate || p.created_at || todayISO()).slice(0, 7);
+      const ym = /^\d{4}-\d{2}$/.test(raw) ? raw : months[months.length - 1].key;
+      const bucket = months.find(m => m.key === ym);
+      if (bucket) {
+        bucket.added += 1;
+      } else if (ym < firstKey) {
+        baselineBefore += 1;
+      } else {
+        months[months.length - 1].added += 1;
+      }
+    });
+
+    let running = baselineBefore;
+    months.forEach(m => {
+      running += m.added;
+      m.total = running;
+    });
+
+    const maxVal = Math.max(0, ...months.map(m => m.total));
+    const niceStep = (v) => {
+      if (v <= 5) return 1;
+      if (v <= 10) return 2;
+      if (v <= 25) return 5;
+      if (v <= 50) return 10;
+      if (v <= 100) return 20;
+      if (v <= 250) return 50;
+      if (v <= 500) return 100;
+      return Math.ceil(v / 5 / 50) * 50;
+    };
+    const step = niceStep(maxVal);
+    const yMax = step * 5;
+    const yTicks = [5, 4, 3, 2, 1, 0].map(i => i * step);
+
+    const chartTop = 20;
+    const chartBottom = 140;
+    const chartH = chartBottom - chartTop;
+    const xs = [78, 136, 194, 252, 310, 368];
+
+    const barsHtml = months.map((m, idx) => {
+      const cx = xs[idx];
+      const barX = cx - 18;
+      const totalH = yMax > 0 ? Math.round((m.total / yMax) * chartH) : 0;
+      const addedH = yMax > 0 ? Math.round((m.added / yMax) * chartH) : 0;
+      const baseH = Math.max(0, totalH - addedH);
+      const totalY = chartBottom - totalH;
+      const baseY = chartBottom - baseH;
+      return {
+        cx,
+        totalY,
+        total: m.total,
+        added: m.added,
+        label: m.label,
+        markup: `
+          <g class="bar-group">
+            ${baseH > 0 ? `<rect x="${barX}" y="${baseY}" width="36" height="${baseH}" fill="url(#barBlue)" />` : ''}
+            ${addedH > 0 ? `<rect x="${barX}" y="${totalY}" width="36" height="${addedH}" rx="2" fill="url(#barGreen)" />` : ''}
+            ${m.total > 0 ? `<text x="${cx}" y="${Math.max(13, totalY - 5)}" text-anchor="middle" fill="#0f2547" font-size="10" font-weight="700">${m.total}</text>` : ''}
+          </g>
+        `
+      };
+    });
+
+    const linePoints = barsHtml.map(b => `${b.cx},${b.totalY}`).join(' ');
+
+    svg.innerHTML = `
+      <g class="chart-grid" stroke="#e9eef5" stroke-width="1">
+        <line x1="42" y1="20" x2="410" y2="20" />
+        <line x1="42" y1="44" x2="410" y2="44" />
+        <line x1="42" y1="68" x2="410" y2="68" />
+        <line x1="42" y1="92" x2="410" y2="92" />
+        <line x1="42" y1="116" x2="410" y2="116" />
+        <line x1="42" y1="140" x2="410" y2="140" stroke="#cbd5e1" />
+        <line x1="42" y1="20" x2="42" y2="144" stroke="#cbd5e1" />
+      </g>
+      <g class="y-labels" fill="#475569" font-size="11" font-weight="500" text-anchor="end">
+        ${yTicks.map((t, i) => `<text x="36" y="${24 + i * 24}">${t.toLocaleString()}</text>`).join('')}
+      </g>
+      <defs>
+        <linearGradient id="barBlue" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a5d8ff"/>
+          <stop offset="100%" stop-color="#d0ebff"/>
+        </linearGradient>
+        <linearGradient id="barGreen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#74df8b"/>
+          <stop offset="100%" stop-color="#9be8aa"/>
+        </linearGradient>
+      </defs>
+      ${barsHtml.map(b => b.markup).join('')}
+      <polyline fill="none" stroke="#168a3f" stroke-width="2.4" points="${linePoints}" />
+      <g fill="#ffffff" stroke="#168a3f" stroke-width="2.2">
+        ${barsHtml.map(b => `<circle cx="${b.cx}" cy="${b.totalY}" r="3.8" />`).join('')}
+      </g>
+      <g stroke="#cbd5e1" stroke-width="1">
+        ${xs.map(x => `<line x1="${x}" y1="140" x2="${x}" y2="145" />`).join('')}
+      </g>
+      <g class="x-labels" fill="#334155" font-size="11.5" font-weight="500" text-anchor="middle">
+        ${barsHtml.map(b => `<text x="${b.cx}" y="160">${b.label}</text>`).join('')}
+      </g>
+    `;
   }
 
   // ---- DOM ELEMENTS ----
@@ -485,6 +812,18 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderDashboardFollowups() {
     const listEl = document.getElementById('dashboardFollowupList');
     if (!listEl) return;
+    if (state.partners.length === 0) {
+      listEl.innerHTML = `
+        <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:13px;">
+          ${state.isAdmin
+            ? 'No leads yet. Upload or add leads to assign them to your sales team.'
+            : 'No leads assigned to you yet. Once your Admin assigns fresh leads to your account, they will appear here.'}
+        </div>
+      `;
+      const pagEl = document.getElementById('dashboardFollowupsPagination');
+      if (pagEl) pagEl.innerHTML = '';
+      return;
+    }
     const pager = paginateArray(state.partners, state.pagination.dashFollowupsPage, state.pagination.dashFollowupsSize);
     state.pagination.dashFollowupsPage = pager.currentPage;
 
@@ -542,6 +881,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderDashboardCampaigns() {
     const campEl = document.getElementById('dashboardCampaignList');
     if (!campEl) return;
+    if (state.campaigns.length === 0) {
+      campEl.innerHTML = `
+        <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:13px;">
+          No WhatsApp campaigns launched yet.
+        </div>
+      `;
+      return;
+    }
     const pager = paginateArray(state.campaigns, state.pagination.dashCampaignsPage, state.pagination.dashCampaignsSize);
     state.pagination.dashCampaignsPage = pager.currentPage;
 
@@ -625,7 +972,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     'leads': {
       title: 'Leads &amp; <span class="text-green">Status Pipeline</span>',
-      sub: 'Update lead stages inline, inspect status history, and track every lead through onboarding & settlement.',
+      sub: 'Update lead stages inline, track follow-ups, and submit sales person reports.',
       actions: ['add-partner', 'new-followup']
     },
     'leads-upload': {
@@ -634,8 +981,8 @@ document.addEventListener('DOMContentLoaded', () => {
       actions: []
     },
     'settlements': {
-      title: 'Leads Full <span class="text-green">Settlement Tracking</span>',
-      sub: 'Track deal values, partner commissions, partial/full payouts, UTR references, and pending balances.',
+      title: 'Sales Person <span class="text-green">Reporting</span>',
+      sub: 'Track submitted lead reports, submission dates, and sales person remarks.',
       actions: []
     },
     'leads-reports': {
@@ -793,7 +1140,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button class="filter-tab ${filterType === 'Clinics' ? 'active' : ''}" data-filter="Clinics">Clinics (${state.partners.filter(x => x.type === 'Clinics').length})</button>
             <button class="filter-tab ${filterType === 'Hospitals' ? 'active' : ''}" data-filter="Hospitals">Hospitals (${state.partners.filter(x => x.type === 'Hospitals').length})</button>
           </div>
-          <button type="button" class="btn btn-outline" id="partnersUploadShortcutBtn">📤 Upload Leads</button>
+          ${state.isAdmin ? `<button type="button" class="btn btn-outline" id="partnersUploadShortcutBtn">📤 Upload Leads</button>` : ''}
         </div>
         <div class="table-no-scroll">
           <table class="data-table">
@@ -809,7 +1156,15 @@ document.addEventListener('DOMContentLoaded', () => {
               </tr>
             </thead>
             <tbody>
-              ${pager.pageItems.map(p => `
+              ${pager.pageItems.length === 0 ? `
+                <tr>
+                  <td colspan="7" style="text-align:center;padding:32px;color:#64748b;">
+                    ${state.isAdmin
+                      ? 'No partners found. Click <strong>Upload Leads</strong> or <strong>Add Partner</strong> to assign fresh leads.'
+                      : 'No leads assigned to your account yet. Your Admin will assign fresh leads to you.'}
+                  </td>
+                </tr>
+              ` : pager.pageItems.map(p => `
                 <tr>
                   <td data-label="Partner" class="td-primary">
                     <div class="followup-entity">
@@ -883,21 +1238,29 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     const stageOrder = { 'New Lead': 1, 'Contacted': 2, 'Interested': 3, 'Meeting': 4, 'Onboarded': 5, 'Lost': 0 };
 
+    const getRepStatus = (p) => (p.settlement?.reportStatus === 'Submitted' || p.settlement?.settlementStatus === 'Settled') ? 'Submitted' : 'Pending';
+    if (!['All', 'Submitted', 'Pending'].includes(state.leadsFilter.settlement)) {
+      state.leadsFilter.settlement = 'All';
+    }
+
     const filteredLeads = state.partners.filter(p => {
       const matchBatch = !state.leadsFilter.onlyLatestBatch || !state.lastUploadedBatch || p.uploadBatch === state.lastUploadedBatch.fileName;
       const matchSt = state.leadsFilter.status === 'All' || p.status === state.leadsFilter.status;
       const matchCat = state.leadsFilter.category === 'All' || p.type === state.leadsFilter.category;
-      const matchSettle = state.leadsFilter.settlement === 'All' || p.settlement.settlementStatus === state.leadsFilter.settlement;
+      const repSt = getRepStatus(p);
+      const matchSettle = state.leadsFilter.settlement === 'All' || repSt === state.leadsFilter.settlement;
+      const matchAssignee = !state.isAdmin || state.leadsFilter.assignee === 'All'
+        || (state.leadsFilter.assignee === 'unassigned' ? !p.assignedUserId : String(p.assignedUserId || '') === String(state.leadsFilter.assignee));
       const q = (state.leadsFilter.search || '').trim().toLowerCase();
-      const matchQ = !q || matchesPartnerQuery(p, q) || (p.leadSource || '').toLowerCase().includes(q) || (p.assignedTo || '').toLowerCase().includes(q);
-      return matchBatch && matchSt && matchCat && matchSettle && matchQ;
+      const matchQ = !q || matchesPartnerQuery(p, q) || (p.leadSource || '').toLowerCase().includes(q) || (p.assignedTo || '').toLowerCase().includes(q) || (p.settlement?.notes || '').toLowerCase().includes(q);
+      return matchBatch && matchSt && matchCat && matchSettle && matchAssignee && matchQ;
     });
 
     const sortedLeads = [...filteredLeads];
     if (state.leadsFilter.sortBy === 'name-asc') {
       sortedLeads.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (state.leadsFilter.sortBy === 'deal-desc') {
-      sortedLeads.sort((a, b) => (b.settlement.dealValue || 0) - (a.settlement.dealValue || 0));
+    } else if (state.leadsFilter.sortBy === 'date-desc') {
+      sortedLeads.sort((a, b) => String(b.settlement?.settledDate || '').localeCompare(String(a.settlement?.settledDate || '')));
     } else if (state.leadsFilter.sortBy === 'stage-desc') {
       sortedLeads.sort((a, b) => (stageOrder[b.status] || 0) - (stageOrder[a.status] || 0));
     }
@@ -905,7 +1268,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const pager = paginateArray(sortedLeads, state.pagination.leadsPage, state.pagination.leadsPageSize);
     state.pagination.leadsPage = pager.currentPage;
 
-    const hasActiveFilters = state.leadsFilter.onlyLatestBatch || state.leadsFilter.status !== 'All' || state.leadsFilter.category !== 'All' || state.leadsFilter.settlement !== 'All' || (state.leadsFilter.search || '').trim() !== '';
+    const hasActiveFilters = state.leadsFilter.onlyLatestBatch || state.leadsFilter.status !== 'All' || state.leadsFilter.category !== 'All' || state.leadsFilter.settlement !== 'All' || (state.isAdmin && state.leadsFilter.assignee !== 'All') || (state.leadsFilter.search || '').trim() !== '';
 
     const renderStageProgress = (status) => {
       if (status === 'Lost') {
@@ -936,7 +1299,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return `<button type="button" class="lp-followup-chip ${cls} lp-followup-btn" data-edit-followup="${partnerId}" title="Click to fix / change next follow-up date">${icon} <span>${f || 'Set Date'}</span><span class="lp-fu-caret">▾</span></button>`;
     };
 
-    const totalDealAll = state.partners.reduce((sum, p) => sum + (p.settlement.dealValue || 0), 0);
+    const totalSubmittedAll = state.partners.filter(p => getRepStatus(p) === 'Submitted').length;
+    const totalPendingAll = state.partners.length - totalSubmittedAll;
 
     viewDynamic.innerHTML = `
       <!-- Interactive Pipeline Stage Summary Strip -->
@@ -946,18 +1310,18 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="lp-stage-name">All Leads</span>
             <span class="lp-stage-count">${state.partners.length}</span>
           </div>
-          <div class="lp-stage-meta">${formatINR(totalDealAll)} pipeline</div>
+          <div class="lp-stage-meta">${totalSubmittedAll} done • ${totalPendingAll} pending</div>
         </button>
         ${stages.map(s => {
           const stageItems = state.partners.filter(x => x.status === s.key);
-          const stageValue = stageItems.reduce((sum, x) => sum + (x.settlement.dealValue || 0), 0);
+          const stageSubmitted = stageItems.filter(x => getRepStatus(x) === 'Submitted').length;
           return `
             <button type="button" class="lp-stage-card ${state.leadsFilter.status === s.key ? 'active' : ''}" data-lead-st="${s.key}" style="--stage-color:${s.color};--stage-soft:${s.soft};">
               <div class="lp-stage-top">
                 <span class="lp-stage-name"><span class="lp-stage-dot" style="background:${s.dot};"></span>${s.name}</span>
                 <span class="lp-stage-count">${stageItems.length}</span>
               </div>
-              <div class="lp-stage-meta">${formatINR(stageValue)}</div>
+              <div class="lp-stage-meta">${stageSubmitted} submitted</div>
             </button>
           `;
         }).join('')}
@@ -969,7 +1333,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="lp-toolbar-left">
             <div class="lp-search-wrap">
               <span class="lp-search-icon">🔍</span>
-              <input type="text" id="leadsInlineSearch" value="${state.leadsFilter.search || ''}" placeholder="Search name, phone, city, owner..." class="lp-search-input" />
+              <input type="text" id="leadsInlineSearch" value="${state.leadsFilter.search || ''}" placeholder="Search lead, phone, city..." class="lp-search-input" />
               ${state.leadsFilter.search ? `<button type="button" class="lp-search-clear" id="leadsClearSearchBtn" title="Clear search">✕</button>` : ''}
             </div>
             <select id="leadsCategoryFilter" class="lp-filter-select" aria-label="Filter by category">
@@ -978,25 +1342,33 @@ document.addEventListener('DOMContentLoaded', () => {
               <option value="Clinics" ${state.leadsFilter.category === 'Clinics' ? 'selected' : ''}>Clinics</option>
               <option value="Hospitals" ${state.leadsFilter.category === 'Hospitals' ? 'selected' : ''}>Hospitals</option>
             </select>
-            <select id="leadsSettlementFilter" class="lp-filter-select" aria-label="Filter by settlement">
-              <option value="All" ${state.leadsFilter.settlement === 'All' ? 'selected' : ''}>All Settlements</option>
-              <option value="Unsettled" ${state.leadsFilter.settlement === 'Unsettled' ? 'selected' : ''}>Unsettled</option>
-              <option value="Partial" ${state.leadsFilter.settlement === 'Partial' ? 'selected' : ''}>Partial</option>
-              <option value="Settled" ${state.leadsFilter.settlement === 'Settled' ? 'selected' : ''}>Settled</option>
+            <select id="leadsSettlementFilter" class="lp-filter-select" aria-label="Filter by report status">
+              <option value="All" ${state.leadsFilter.settlement === 'All' ? 'selected' : ''}>All Reports</option>
+              <option value="Submitted" ${state.leadsFilter.settlement === 'Submitted' ? 'selected' : ''}>Submitted</option>
+              <option value="Pending" ${state.leadsFilter.settlement === 'Pending' ? 'selected' : ''}>Pending</option>
             </select>
+            ${state.isAdmin ? `
+              <select id="leadsAssigneeFilter" class="lp-filter-select" aria-label="Filter by sales person">
+                <option value="All" ${state.leadsFilter.assignee === 'All' ? 'selected' : ''}>All Sales People</option>
+                <option value="unassigned" ${state.leadsFilter.assignee === 'unassigned' ? 'selected' : ''}>Unassigned</option>
+                ${state.salespeople.map(u => `
+                  <option value="${u.id}" ${String(state.leadsFilter.assignee) === String(u.id) ? 'selected' : ''}>${escHtml(u.full_name)} (${escHtml(u.role_name)})</option>
+                `).join('')}
+              </select>
+            ` : ''}
             <select id="leadsSortSelect" class="lp-filter-select" aria-label="Sort leads">
               <option value="default" ${state.leadsFilter.sortBy === 'default' ? 'selected' : ''}>Sort: Default</option>
               <option value="name-asc" ${state.leadsFilter.sortBy === 'name-asc' ? 'selected' : ''}>Name (A–Z)</option>
-              <option value="deal-desc" ${state.leadsFilter.sortBy === 'deal-desc' ? 'selected' : ''}>Deal Value (High–Low)</option>
+              <option value="date-desc" ${state.leadsFilter.sortBy === 'date-desc' ? 'selected' : ''}>Submitted Date</option>
               <option value="stage-desc" ${state.leadsFilter.sortBy === 'stage-desc' ? 'selected' : ''}>Stage Progress</option>
             </select>
             ${hasActiveFilters ? `<button type="button" class="lp-reset-btn" id="leadsResetFiltersBtn">Reset</button>` : ''}
           </div>
 
           <div class="lp-toolbar-right">
-            <button class="btn btn-primary lp-compact-btn" id="leadsGoUploadBtn">📤 Upload</button>
-            <button class="btn btn-outline lp-compact-btn" id="leadsGoSettleBtn">💳 Settlements</button>
-            <button class="btn btn-outline lp-compact-btn" id="leadsGoReportsBtn">📊 Reports</button>
+            ${state.isAdmin && canAccessView('leads-upload') ? `<button class="btn btn-primary lp-compact-btn" id="leadsGoUploadBtn">📤 Upload &amp; Assign</button>` : ''}
+            ${canAccessView('settlements') ? `<button class="btn btn-outline lp-compact-btn" id="leadsGoSettleBtn">📋 Sales Reporting</button>` : ''}
+            ${canAccessView('leads-reports') ? `<button class="btn btn-outline lp-compact-btn" id="leadsGoReportsBtn">📊 Reports</button>` : ''}
           </div>
         </div>
 
@@ -1021,9 +1393,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <thead>
               <tr>
                 <th class="lp-col-lead">Partner / Lead</th>
-                <th class="lp-col-contact">Contact</th>
+                <th class="lp-col-contact">Contact &amp; Owner</th>
                 <th class="lp-col-stage">Stage</th>
-                <th class="lp-col-deal">Deal &amp; Paid</th>
+                <th class="lp-col-deal">Report Status</th>
                 <th class="lp-col-followup">Follow-up</th>
                 <th class="lp-col-actions">Actions</th>
               </tr>
@@ -1033,22 +1405,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 <tr>
                   <td colspan="6" class="lp-empty-cell">
                     <div class="lp-empty-box">
-                      <div style="font-size:28px;">🔎</div>
-                      <div style="font-weight:700;color:#0f2547;">No leads match your current filter</div>
-                      <div style="font-size:13px;color:#64748b;">Try clearing your search or switching to another stage tab above.</div>
+                      <div style="font-size:28px;">${state.partners.length === 0 && !state.isAdmin ? '📋' : '🔎'}</div>
+                      <div style="font-weight:700;color:#0f2547;">
+                        ${state.partners.length === 0 && !state.isAdmin
+                          ? 'No leads assigned to your account yet'
+                          : 'No leads match your current filter'}
+                      </div>
+                      <div style="font-size:13px;color:#64748b;">
+                        ${state.partners.length === 0 && !state.isAdmin
+                          ? 'Only your Admin can assign fresh leads to your account. Leads belonging to other sales people are kept private.'
+                          : 'Try clearing your search or switching to another stage tab above.'}
+                      </div>
                       ${hasActiveFilters ? `<button type="button" class="btn btn-outline" id="leadsEmptyResetBtn" style="margin-top:6px;">Show All Leads</button>` : ''}
                     </div>
                   </td>
                 </tr>
               ` : pager.pageItems.map(p => {
                 const isActivePartner = p.status === 'Onboarded';
-                const stBadge = p.settlement.settlementStatus === 'Settled'
-                  ? 'badge-settled'
-                  : p.settlement.settlementStatus === 'Partial'
-                    ? 'badge-partial'
-                    : 'badge-unsettled';
+                const repSt = getRepStatus(p);
+                const isSubmitted = repSt === 'Submitted';
                 const typeLabel = p.type.endsWith('s') ? p.type.slice(0, -1) : p.type;
-                const pct = p.settlement.settledPct || 0;
+                const repDate = p.settlement?.settledDate || '';
+                const repNotes = p.settlement?.notes || '';
 
                 return `
                   <tr class="lp-row ${isActivePartner ? 'lp-row-active' : ''}">
@@ -1067,7 +1445,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td data-label="Contact" class="lp-col-contact">
                       <a href="tel:${p.phone.replace(/\s+/g, '')}" class="lp-phone-link">${p.phone}</a>
                       ${p.email ? `<div class="lp-sub-line" style="color:#0284c7;font-weight:500;" title="${p.email}">✉ ${p.email}</div>` : ''}
-                      <div class="lp-sub-line" title="${p.assignedTo} • ${p.leadSource}">${p.assignedTo} • ${p.leadSource}</div>
+                      ${state.isAdmin ? `
+                        <div style="margin-top:5px;width:100%;">
+                          <select class="lp-assign-select" data-assign-lead-id="${p.id}" title="Assign this lead to a sales person">
+                            <option value="" ${!p.assignedUserId ? 'selected' : ''}>Unassigned</option>
+                            ${state.salespeople.map(u => `
+                              <option value="${u.id}" ${String(p.assignedUserId || '') === String(u.id) ? 'selected' : ''}>👤 ${escHtml(u.full_name)}</option>
+                            `).join('')}
+                          </select>
+                        </div>
+                      ` : `<div class="lp-sub-line" title="${p.assignedTo} • ${p.leadSource}">👤 ${escHtml(p.assignedTo)} • ${escHtml(p.leadSource)}</div>`}
                     </td>
                     <td data-label="Stage" class="lp-col-stage">
                       <div class="lp-stage-cell">
@@ -1077,16 +1464,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         ${renderStageProgress(p.status)}
                       </div>
                     </td>
-                    <td data-label="Deal & Paid" class="lp-col-deal">
-                      <div class="lp-deal-cell">
+                    <td data-label="Report Status" class="lp-col-deal">
+                      <div class="lp-deal-cell" style="gap:4px;">
                         <div class="lp-deal-top">
-                          <span class="lp-deal-amount">${formatINR(p.settlement.dealValue)}</span>
-                          <span class="status-badge ${stBadge}">${p.settlement.settlementStatus}</span>
+                          <span class="status-badge ${isSubmitted ? 'badge-settled' : 'badge-partial'}">${repSt}</span>
                         </div>
-                        <div class="lp-deal-bar">
-                          <div class="lp-deal-bar-fill ${stBadge}" style="width:${pct}%;"></div>
+                        <div class="lp-sub-line" style="font-weight:600;color:${repDate ? '#334155' : '#94a3b8'};">
+                          ${repDate ? `📅 ${escHtml(repDate)}` : 'Not submitted'}
                         </div>
-                        <div class="lp-sub-line">Paid ${formatINR(p.settlement.paidAmount)} (${pct}%)</div>
+                        ${repNotes ? `<div class="lp-sub-line" title="${escHtml(repNotes)}">${escHtml(repNotes)}</div>` : ''}
                       </div>
                     </td>
                     <td data-label="Follow-up" class="lp-col-followup">
@@ -1098,7 +1484,7 @@ document.addEventListener('DOMContentLoaded', () => {
                           ? `<span class="lp-activated-pill" title="Partner is Onboarded & Active">✓ Active</span>`
                           : `<button type="button" class="action-pill-btn pill-activate" data-quick-activate="${p.id}" title="Activate & Onboard ${p.name} in 1 click">⚡ Activate</button>`
                         }
-                        <button type="button" class="action-pill-btn pill-green" data-open-settle="${p.id}" title="Record or view settlement">₹ Settle</button>
+                        <button type="button" class="action-pill-btn pill-green" data-open-settle="${p.id}" title="Submit or edit sales report">📋 Report</button>
                         <button type="button" class="action-pill-btn pill-blue" data-open-lead="${p.id}" title="View lead details & history">Details</button>
                         <button type="button" class="action-pill-btn pill-wa" data-wa="${p.name}" data-wa-phone="${p.phone}" title="WhatsApp ${p.name}">
                           ${waSvgIcon}<span>WhatsApp</span>
@@ -1160,6 +1546,12 @@ document.addEventListener('DOMContentLoaded', () => {
       renderLeadsView();
     });
 
+    document.getElementById('leadsAssigneeFilter')?.addEventListener('change', (e) => {
+      state.leadsFilter.assignee = e.target.value;
+      state.pagination.leadsPage = 1;
+      renderLeadsView();
+    });
+
     document.getElementById('leadsSortSelect')?.addEventListener('change', (e) => {
       state.leadsFilter.sortBy = e.target.value;
       state.pagination.leadsPage = 1;
@@ -1170,6 +1562,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state.leadsFilter.status = 'All';
       state.leadsFilter.category = 'All';
       state.leadsFilter.settlement = 'All';
+      state.leadsFilter.assignee = 'All';
       state.leadsFilter.sortBy = 'default';
       state.leadsFilter.search = '';
       state.leadsFilter.onlyLatestBatch = false;
@@ -1178,6 +1571,30 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     document.getElementById('leadsResetFiltersBtn')?.addEventListener('click', resetAllFilters);
     document.getElementById('leadsEmptyResetBtn')?.addEventListener('click', resetAllFilters);
+
+    // Admin inline lead assignment dropdown
+    viewDynamic.querySelectorAll('[data-assign-lead-id]').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        const pid = Number(sel.getAttribute('data-assign-lead-id'));
+        const newUid = sel.value ? Number(sel.value) : null;
+        try {
+          const out = await fetchJson(`/api/crm/leads/${pid}`, {
+            method: 'PUT',
+            body: JSON.stringify({ assigned_user_id: newUid })
+          });
+          const p = state.partners.find(x => x.id === pid);
+          if (p && out.lead) {
+            p.assignedUserId = out.lead.assignedUserId;
+            p.assignedTo = out.lead.assignedTo;
+          }
+          showToast(`Assigned ${p?.name || 'lead'} to ${out.lead?.assignedTo || 'Unassigned'}!`);
+          renderLeadsView();
+        } catch (err) {
+          showToast(err.message || 'Could not assign lead.');
+          renderLeadsView();
+        }
+      });
+    });
 
     document.getElementById('leadsToggleBatchBtn')?.addEventListener('click', () => {
       state.leadsFilter.onlyLatestBatch = !state.leadsFilter.onlyLatestBatch;
@@ -1593,6 +2010,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderLeadsUploadView() {
+    if (!state.isAdmin) {
+      viewDynamic.innerHTML = `
+        <div class="panel-card" style="max-width:680px;margin:24px auto;text-align:center;padding:36px 24px;">
+          <div style="font-size:36px;margin-bottom:10px;">🔒</div>
+          <h2 style="margin:0 0 8px;color:#0f2547;">Fresh Lead Upload is Admin Only</h2>
+          <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 auto 18px;max-width:480px;">
+            Only <strong>Admin / Super Admin</strong> can upload and assign fresh leads to sales person accounts.
+            Any leads assigned to your account appear automatically in <strong>Leads &amp; Status</strong> and <strong>Partners</strong>.
+          </p>
+          <button type="button" class="btn btn-primary" id="nonAdminGoLeadsBtn">Go to My Assigned Leads →</button>
+        </div>
+      `;
+      document.getElementById('nonAdminGoLeadsBtn')?.addEventListener('click', () => switchView('leads'));
+      return;
+    }
+
     const validRows = state.pendingUploadRows.filter(r => r.isValid);
     const dupRows = state.pendingUploadRows.filter(r => r.isDuplicate);
     const invalidRows = state.pendingUploadRows.filter(r => !r.isValid);
@@ -1610,15 +2043,37 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     state.pagination.uploadHistoryPage = historyPager.currentPage;
 
+    const selectedAssigneeObj = state.salespeople.find(u => String(u.id) === String(state.uploadAssignUserId))
+      || state.salespeople.find(u => u.role_slug !== 'super_admin' && u.role_slug !== 'admin')
+      || state.salespeople[0]
+      || null;
+    if (selectedAssigneeObj && !state.uploadAssignUserId) {
+      state.uploadAssignUserId = String(selectedAssigneeObj.id);
+    }
+
     viewDynamic.innerHTML = `
       <div class="upload-ref-shell">
         <div class="panel-card upload-ref-card">
           <div class="upload-ref-header">
-            <div class="panel-title"><h2>Upload Leads File (CSV / Excel)</h2></div>
+            <div class="panel-title"><h2>Upload &amp; Assign Fresh Leads (CSV / Excel)</h2></div>
             <button type="button" class="btn btn-outline upload-hdr-btn" id="downloadSampleCsvBtn">📥 Download CSV Template</button>
           </div>
 
           <div class="upload-ref-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;margin-bottom:16px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:#0f2547;">👤 Assign Fresh Leads To (Sales Person) *</div>
+                <div style="font-size:12px;color:#475569;margin-top:2px;">Uploaded leads will ONLY be visible to the selected sales person (and Admin). Other sales people cannot see them.</div>
+              </div>
+              <select id="uploadAssignUserSelect" class="lp-filter-select" style="min-width:250px;background:#ffffff;font-weight:600;padding:8px 12px;">
+                ${state.salespeople.map(u => `
+                  <option value="${u.id}" ${String(state.uploadAssignUserId) === String(u.id) ? 'selected' : ''}>
+                    ${escHtml(u.full_name)} (${escHtml(u.role_name)} — ${escHtml(u.email)})
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+
             <input type="file" id="leadsFileInput" accept=".csv,.tsv,.txt,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" />
             <div class="upload-dropzone" id="leadsDropzone">
               <div class="upload-icon-circle">
@@ -1641,25 +2096,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="panel-title"><h2>Quick Paste Bulk Leads</h2></div>
                 <button class="btn btn-outline upload-hdr-btn" id="openSingleLeadFromUploadBtn">+ Add Single Lead</button>
               </div>
-              <p class="entity-sub upload-paste-hint">Paste comma-separated rows (header optional) and click <strong>Parse Rows</strong> to preview before importing.</p>
+              <p class="entity-sub upload-paste-hint">Paste comma-separated rows (header optional) and click <strong>Parse &amp; Assign Rows</strong> to save directly to the selected sales person.</p>
               <textarea class="paste-box" id="pasteCsvInput" placeholder="Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead&#10;Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead"></textarea>
             </div>
           </div>
 
           <div class="upload-ref-footer">
             <button type="button" class="btn btn-outline upload-ref-cancel" id="clearPasteBtn">Clear</button>
-            <button type="button" class="btn btn-primary upload-ref-submit" id="parsePasteBtn">Parse &amp; Preview Rows</button>
+            <button type="button" class="btn btn-primary upload-ref-submit" id="parsePasteBtn">Parse &amp; Assign Rows</button>
           </div>
         </div>
 
         ${state.pendingUploadRows.length > 0 ? `
           <div class="panel-card upload-ref-card" id="importPreviewCard">
             <div class="upload-ref-header">
-              <div class="panel-title"><h2>Import Preview — ${state.pendingUploadFileName || 'Parsed Batch'} (${state.pendingUploadRows.length} rows)</h2></div>
+              <div class="panel-title"><h2>Import Preview — ${escHtml(state.pendingUploadFileName || 'Parsed Batch')} (${state.pendingUploadRows.length} rows)</h2></div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#344054;cursor:pointer;">
-                  <input type="checkbox" id="skipDuplicatesChk" checked /> Skip duplicate phone numbers
-                </label>
                 <button class="btn btn-outline" id="cancelPreviewBtn">Close Preview</button>
                 <button class="btn btn-whatsapp" id="confirmImportLeadsBtn">✓ Open in Leads &amp; Status →</button>
               </div>
@@ -1668,10 +2120,10 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="preview-summary-bar">
                 <div class="preview-badges">
                   <span class="status-badge badge-completed">✓ Valid: ${validRows.length}</span>
-                  <span class="status-badge badge-meeting">↻ Synced / Existing: ${dupRows.length}</span>
+                  <span class="status-badge badge-meeting">👤 Assigned To: ${escHtml(state.lastUploadedBatch?.assignedTo || selectedAssigneeObj?.full_name || 'Selected Sales Person')}</span>
                   <span class="status-badge badge-lost">✕ Invalid: ${invalidRows.length}</span>
                 </div>
-                <span class="entity-sub">All valid leads from this sheet are automatically saved to <strong>Leads &amp; Status</strong>, <strong>Partners</strong>, and <strong>Settlement Tracking</strong>.</span>
+                <span class="entity-sub">Fresh leads are saved directly to the selected sales person's private workspace.</span>
               </div>
               <div class="upload-table-scroll table-compact">
                 <table class="data-table">
@@ -1688,27 +2140,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${previewPager.pageItems.map(r => `
                       <tr>
                         <td class="td-primary">
-                          <strong>#${r.rowNum} ${r.name || '—'}</strong>
-                          <div class="entity-sub" style="color:#0284c7;font-weight:500;">${r.email ? '✉ ' + r.email : '<span style="color:#94a3b8;">No email provided</span>'}</div>
+                          <strong>#${r.rowNum} ${escHtml(r.name || '—')}</strong>
+                          <div class="entity-sub" style="color:#0284c7;font-weight:500;">${r.email ? '✉ ' + escHtml(r.email) : '<span style="color:#94a3b8;">No email provided</span>'}</div>
                         </td>
                         <td>
-                          <strong>${r.phone || 'Missing Contact'}</strong>
+                          <strong>${escHtml(r.phone || 'Missing Contact')}</strong>
                         </td>
                         <td>
                           <strong>${r.type === 'Doctors' ? 'Doctor' : r.type === 'Clinics' ? 'Clinic' : 'Hospital'}</strong>
-                          <div class="entity-sub">${r.specialty} • ${r.city}</div>
+                          <div class="entity-sub">${escHtml(r.specialty)} • ${escHtml(r.city)}</div>
                         </td>
                         <td>
-                          <span class="status-badge ${STATUS_BADGE_MAP[r.status] || 'badge-newlead'}">${r.status}</span>
+                          <span class="status-badge ${STATUS_BADGE_MAP[r.status] || 'badge-newlead'}">${escHtml(r.status)}</span>
                         </td>
                         <td>
                           ${!r.isValid
-                            ? `<span class="status-badge badge-lost">${r.errors.join(', ')}</span>`
-                            : r._autoSaved
-                              ? `<span class="status-badge badge-completed">${r.isDuplicate ? 'Synced to CRM' : 'Saved to Pipeline'}</span>`
-                              : r.isDuplicate
-                                ? `<span class="status-badge badge-meeting">Existing Lead</span>`
-                                : `<span class="status-badge badge-completed">Ready</span>`
+                            ? `<span class="status-badge badge-lost">${escHtml(r.errors.join(', '))}</span>`
+                            : `<span class="status-badge badge-completed">Assigned</span>`
                           }
                         </td>
                       </tr>
@@ -1732,17 +2180,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 <tr>
                   <th>Upload Date &amp; Time</th>
                   <th>Batch / File Name</th>
+                  <th>Assigned To</th>
                   <th>Source</th>
                   <th>Leads Imported</th>
                   <th style="text-align:center;">Skipped</th>
                 </tr>
               </thead>
               <tbody>
-                ${historyPager.pageItems.map(u => `
+                ${historyPager.pageItems.length === 0 ? `
+                  <tr><td colspan="6" style="text-align:center;padding:20px;color:#64748b;">No uploads yet. Select a sales person above and upload fresh leads.</td></tr>
+                ` : historyPager.pageItems.map(u => `
                   <tr>
-                    <td style="white-space:nowrap;color:#475569;">${u.date}</td>
-                    <td><strong>${u.fileName}</strong></td>
-                    <td><span class="status-badge badge-contacted">${u.source}</span></td>
+                    <td style="white-space:nowrap;color:#475569;">${escHtml(u.date)}</td>
+                    <td><strong>${escHtml(u.fileName)}</strong></td>
+                    <td><span class="status-badge badge-interested">👤 ${escHtml(u.assignedTo || 'Unassigned')}</span></td>
+                    <td><span class="status-badge badge-contacted">${escHtml(u.source)}</span></td>
                     <td><strong style="color:#15803d;">+${u.imported} leads</strong></td>
                     <td style="text-align:center;font-weight:600;color:#475569;">${u.skipped}</td>
                   </tr>
@@ -1755,32 +2207,61 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
+    const assignSel = document.getElementById('uploadAssignUserSelect');
+    assignSel?.addEventListener('change', (e) => {
+      state.uploadAssignUserId = e.target.value;
+    });
+
     const fileInput = document.getElementById('leadsFileInput');
     const dropzone = document.getElementById('leadsDropzone');
 
-    const displayParsedPreview = (rows, fileName, sourceLabel) => {
-      const res = autoSaveUploadedRows(rows, fileName, sourceLabel);
-      const validRows = rows.filter(r => r.isValid);
-      const byCategory = {
-        Doctors: validRows.filter(r => r.type === 'Doctors').length,
-        Clinics: validRows.filter(r => r.type === 'Clinics').length,
-        Hospitals: validRows.filter(r => r.type === 'Hospitals').length
-      };
-      state.lastUploadedBatch = {
-        fileName,
-        total: rows.length,
-        added: res.addedCount,
-        updated: res.updatedCount,
-        byCategory
-      };
-      state.pendingUploadRows = rows;
-      state.pendingUploadFileName = fileName;
-      state.pagination.uploadPreviewPage = 1;
-      showToast(`Parsed "${fileName}": ${validRows.length} valid leads. Review 5-column preview below!`);
-      renderLeadsUploadView();
-      const previewCard = document.getElementById('importPreviewCard');
-      if (previewCard) {
-        try { previewCard.scrollIntoView({ behavior: 'smooth' }); } catch (_) {}
+    const displayParsedPreview = async (rows, fileName, sourceLabel) => {
+      const targetUid = document.getElementById('uploadAssignUserSelect')?.value || state.uploadAssignUserId;
+      if (!targetUid) {
+        showToast('Please select a Sales Person to assign these fresh leads to.');
+        return;
+      }
+      const validRowsToSend = rows.filter(r => r.isValid);
+      if (validRowsToSend.length === 0) {
+        showToast('No valid lead rows found to upload.');
+        return;
+      }
+      try {
+        const res = await fetchJson('/api/crm/leads/bulk', {
+          method: 'POST',
+          body: JSON.stringify({
+            assigned_user_id: Number(targetUid),
+            file_name: fileName,
+            source_label: sourceLabel,
+            leads: validRowsToSend
+          })
+        });
+        rows.forEach(r => { if (r.isValid) r._autoSaved = true; });
+        const byCategory = {
+          Doctors: validRowsToSend.filter(r => r.type === 'Doctors').length,
+          Clinics: validRowsToSend.filter(r => r.type === 'Clinics').length,
+          Hospitals: validRowsToSend.filter(r => r.type === 'Hospitals').length
+        };
+        state.lastUploadedBatch = {
+          fileName,
+          total: rows.length,
+          added: res.addedCount || 0,
+          updated: res.updatedCount || 0,
+          assignedTo: res.assignedTo || '',
+          byCategory
+        };
+        state.pendingUploadRows = rows;
+        state.pendingUploadFileName = fileName;
+        state.pagination.uploadPreviewPage = 1;
+        await loadScopedLeadsFromServer(true);
+        showToast(res.message || `Assigned ${validRowsToSend.length} leads!`);
+        renderLeadsUploadView();
+        const previewCard = document.getElementById('importPreviewCard');
+        if (previewCard) {
+          try { previewCard.scrollIntoView({ behavior: 'smooth' }); } catch (_) {}
+        }
+      } catch (err) {
+        showToast(err.message || 'Failed to upload leads.');
       }
     };
 
@@ -1822,7 +2303,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheet]);
             finishParsedText(csv, file.name);
           } catch (err) {
-            // Fallback for HTML-based .xls files
             const textReader = new FileReader();
             textReader.onload = (e2) => finishParsedText(String(e2.target.result || ''), file.name);
             textReader.readAsText(file);
@@ -1889,16 +2369,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('loadDemoBatchBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      const targetUid = Number(document.getElementById('uploadAssignUserSelect')?.value || state.uploadAssignUserId || 1);
+      const sfx = String((targetUid * 17) % 89 + 10).padStart(2, '0');
       const demoCsv = [
         'Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead',
-        'Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead',
-        'Arogya Wellness Clinic,contact@arogyawellness.org,+91 94462 77889,Clinic,Interested',
-        'Sree Dhanwanthari Hospital,info@dhanwantharihospital.com,+91 98952 44110,Hospital,Meeting',
-        'Dr. Arvind Pillai,dr.arvind@ayurcare.com,+91 97455 33991,Doctor,Contacted',
-        'Nila Siddha Center,care@nilasiddha.in,+91 96338 55221,Clinic,Onboarded'
+        `Dr. Kavya Nair,kavya.${sfx}@ayushhealth.in,+91 98471 223${sfx},Doctor,New Lead`,
+        `Arogya Wellness Clinic,contact.${sfx}@arogyawellness.org,+91 94462 778${sfx},Clinic,Interested`,
+        `Sree Dhanwanthari Hospital,info.${sfx}@dhanwantharihospital.com,+91 98952 441${sfx},Hospital,Meeting`,
+        `Dr. Arvind Pillai,dr.arvind.${sfx}@ayurcare.com,+91 97455 339${sfx},Doctor,Contacted`,
+        `Nila Siddha Center,care.${sfx}@nilasiddha.in,+91 96338 552${sfx},Clinic,Onboarded`
       ].join('\n');
       const parsedDemo = parseCSVText(demoCsv);
-      displayParsedPreview(parsedDemo, 'demo_leads_batch_nov2026.csv', 'Sample Batch');
+      displayParsedPreview(parsedDemo, `fresh_leads_batch_u${targetUid}.csv`, 'Sample Batch');
     });
 
     const pasteBox = document.getElementById('pasteCsvInput');
@@ -1913,11 +2395,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const box = document.getElementById('pasteCsvInput');
       let text = box?.value || '';
       if (!text.trim()) {
+        const targetUid = Number(document.getElementById('uploadAssignUserSelect')?.value || state.uploadAssignUserId || 1);
+        const sfx = String((targetUid * 23) % 89 + 10).padStart(2, '0');
         text = [
           'Name,Email ID,Contact Number,Doctor / Clinic or Hospital,Status of the Lead',
-          'Dr. Kavya Nair,kavya.nair@ayushhealth.in,+91 98471 22334,Doctor,New Lead',
-          'Arogya Wellness Clinic,contact@arogyawellness.org,+91 94462 77889,Clinic,Interested',
-          'Sree Dhanwanthari Hospital,info@dhanwantharihospital.com,+91 98952 44110,Hospital,Meeting'
+          `Dr. Meera Menon,meera.${sfx}@ayushhealth.in,+91 98471 334${sfx},Doctor,New Lead`,
+          `Prana Wellness Clinic,hello.${sfx}@pranawellness.org,+91 94462 889${sfx},Clinic,Interested`
         ].join('\n');
         state.pasteCsvText = text;
         if (box) box.value = text;
@@ -1977,17 +2460,26 @@ document.addEventListener('DOMContentLoaded', () => {
     bindPaginationEvents(viewDynamic, 'uploadHistory', 'uploadHistoryPage', 'uploadHistoryPageSize', renderLeadsUploadView);
   }
 
-  // ---- FULL SETTLEMENT TRACKING VIEW ----
+  // ---- SIMPLIFIED SALES PERSON REPORTING VIEW ----
   function renderSettlementsView() {
     const allPartners = state.partners;
-    const settledCount = allPartners.filter(p => p.settlement?.settlementStatus === 'Settled').length;
-    const partialCount = allPartners.filter(p => p.settlement?.settlementStatus === 'Partial').length;
-    const unsettledCount = allPartners.filter(p => p.settlement?.settlementStatus === 'Unsettled').length;
+    const getRepStatus = (p) => (p.settlement?.reportStatus === 'Submitted' || p.settlement?.settlementStatus === 'Settled') ? 'Submitted' : 'Pending';
+    const submittedCount = allPartners.filter(p => getRepStatus(p) === 'Submitted').length;
+    const pendingCount = allPartners.filter(p => getRepStatus(p) === 'Pending').length;
+
+    if (!['All', 'Submitted', 'Pending'].includes(state.settlementFilter.status)) {
+      state.settlementFilter.status = 'All';
+    }
 
     const filtered = allPartners.filter(p => {
-      const matchSt = state.settlementFilter.status === 'All' || p.settlement.settlementStatus === state.settlementFilter.status;
+      const repSt = getRepStatus(p);
+      const matchSt = state.settlementFilter.status === 'All' || repSt === state.settlementFilter.status;
       const q = state.settlementFilter.search.trim().toLowerCase();
-      const matchQ = !q || matchesPartnerQuery(p, q) || (p.settlement.utrNumber || '').toLowerCase().includes(q) || (p.settlement.paymentMode || '').toLowerCase().includes(q);
+      const matchQ = !q
+        || matchesPartnerQuery(p, q)
+        || (p.settlement?.notes || '').toLowerCase().includes(q)
+        || (p.settlement?.settledDate || '').toLowerCase().includes(q)
+        || repSt.toLowerCase().includes(q);
       return matchSt && matchQ;
     });
 
@@ -1999,13 +2491,12 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="panel-header">
           <div class="filter-tabs" id="settlementStatusTabs">
             <button class="filter-tab ${state.settlementFilter.status === 'All' ? 'active' : ''}" data-settle-st="All">All (${allPartners.length})</button>
-            <button class="filter-tab ${state.settlementFilter.status === 'Settled' ? 'active' : ''}" data-settle-st="Settled">Fully Settled (${settledCount})</button>
-            <button class="filter-tab ${state.settlementFilter.status === 'Partial' ? 'active' : ''}" data-settle-st="Partial">Partial (${partialCount})</button>
-            <button class="filter-tab ${state.settlementFilter.status === 'Unsettled' ? 'active' : ''}" data-settle-st="Unsettled">Unsettled (${unsettledCount})</button>
+            <button class="filter-tab ${state.settlementFilter.status === 'Submitted' ? 'active' : ''}" data-settle-st="Submitted">Submitted (${submittedCount})</button>
+            <button class="filter-tab ${state.settlementFilter.status === 'Pending' ? 'active' : ''}" data-settle-st="Pending">Pending (${pendingCount})</button>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <input type="text" id="settlementSearchInput" value="${state.settlementFilter.search}" placeholder="Search lead, city, UTR, mode..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;min-width:210px;font-family:inherit;" />
-            <button class="btn btn-outline" id="exportSettlementCsvBtn">📥 Export Settlement CSV</button>
+            <input type="text" id="settlementSearchInput" value="${escHtml(state.settlementFilter.search)}" placeholder="Search lead, city, remarks..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;min-width:220px;font-family:inherit;" />
+            <button class="btn btn-outline" id="exportSettlementCsvBtn">📥 Export Report CSV</button>
           </div>
         </div>
         <div class="table-no-scroll table-compact">
@@ -2013,61 +2504,54 @@ document.addEventListener('DOMContentLoaded', () => {
             <thead>
               <tr>
                 <th>Lead / Partner</th>
-                <th>Deal &amp; Comm.</th>
-                <th>Paid / Balance</th>
-                <th>Settlement Progress</th>
-                <th>UTR / Payment</th>
-                <th>Actions</th>
+                <th style="width:130px;">Report Status</th>
+                <th style="width:150px;">Submitted Date</th>
+                <th>Remarks / Notes</th>
+                <th style="width:110px;text-align:center;">Actions</th>
               </tr>
             </thead>
             <tbody>
               ${pager.pageItems.length === 0 ? `
-                <tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">No settlement records match the filter.</td></tr>
+                <tr>
+                  <td colspan="5" style="text-align:center;padding:28px;color:#64748b;">
+                    ${allPartners.length === 0 && !state.isAdmin
+                      ? 'No leads assigned to your account yet. Once your Admin assigns fresh leads, you can submit reports here.'
+                      : 'No reporting records match your filter.'}
+                  </td>
+                </tr>
               ` : pager.pageItems.map(p => {
-                const s = p.settlement;
-                const badgeCls = s.settlementStatus === 'Settled' ? 'badge-settled' : s.settlementStatus === 'Partial' ? 'badge-partial' : 'badge-unsettled';
-                const barColor = s.settlementStatus === 'Settled' ? '#16a34a' : s.settlementStatus === 'Partial' ? '#f59e0b' : '#ef4444';
+                const s = p.settlement || {};
+                const repSt = getRepStatus(p);
+                const isSubmitted = repSt === 'Submitted';
                 return `
                   <tr>
                     <td data-label="Lead / Partner" class="td-primary">
                       <div class="followup-entity">
                         <div class="avatar-circle ${p.color}">${p.initials}</div>
                         <div class="entity-info">
-                          <div class="entity-name">${p.name}</div>
+                          <div class="entity-name">${escHtml(p.name)}</div>
                           <div class="entity-sub">
-                            ${p.type.slice(0, -1)} • ${p.city}
-                            <span class="lead-mini-status ${p.badge}">${p.status}</span>
+                            ${escHtml(p.type.slice(0, -1))} • ${escHtml(p.city)}
+                            <span class="lead-mini-status ${p.badge}">${escHtml(p.status)}</span>
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td data-label="Deal & Comm.">
-                      <div style="font-weight:700;color:#0f2547;white-space:nowrap;">${formatINR(s.dealValue)}</div>
-                      <div class="entity-sub" style="white-space:nowrap;">Comm: ${formatINR(s.commissionAmount)} (${s.commissionPct}%)</div>
+                    <td data-label="Report Status">
+                      <span class="status-badge ${isSubmitted ? 'badge-settled' : 'badge-partial'}">${repSt}</span>
                     </td>
-                    <td data-label="Paid / Balance">
-                      <div style="font-weight:700;color:#15803d;white-space:nowrap;">${formatINR(s.paidAmount)}</div>
-                      <div class="entity-sub" style="white-space:nowrap;color:${s.pendingAmount > 0 ? '#b91c1c' : '#64748b'};">Bal: ${formatINR(s.pendingAmount)}</div>
+                    <td data-label="Submitted Date" style="white-space:nowrap;color:#334155;font-weight:600;">
+                      ${s.settledDate ? escHtml(s.settledDate) : '<span style="color:#94a3b8;font-weight:500;">Not submitted</span>'}
                     </td>
-                    <td data-label="Settlement">
-                      <div class="settlement-progress-wrap">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                          <span class="status-badge ${badgeCls}" style="padding:2px 8px;font-size:11px;">${s.settlementStatus}</span>
-                          <span style="font-size:11.5px;font-weight:700;color:#334155;">${s.settledPct}%</span>
-                        </div>
-                        <div class="settlement-progress-track">
-                          <div class="settlement-progress-fill" style="width:${s.settledPct}%;background:${barColor};"></div>
-                        </div>
+                    <td data-label="Remarks / Notes">
+                      <div style="max-width:340px;white-space:normal;font-size:13px;color:#334155;line-height:1.45;">
+                        ${s.notes ? escHtml(s.notes) : '<span style="color:#94a3b8;">—</span>'}
                       </div>
                     </td>
-                    <td data-label="UTR / Payment">
-                      <div style="font-size:12.2px;font-weight:700;color:#0f2547;">${s.utrNumber || '—'}</div>
-                      <div class="entity-sub">${s.paymentMode || 'Not paid'}${s.settledDate ? ' • ' + s.settledDate : ''}</div>
-                    </td>
-                    <td data-label="Actions" class="td-action">
-                      <div class="followup-actions" style="display:flex;flex-direction:column;align-items:stretch;gap:5px;width:88px;">
-                        <button type="button" class="action-pill-btn pill-blue" style="justify-content:center;width:100%;" data-manage-settle="${p.id}">Manage</button>
-                        ${s.pendingAmount > 0 ? `<button type="button" class="action-pill-btn pill-green" style="justify-content:center;width:100%;" data-quick-full-settle="${p.id}">✓ Settle</button>` : ''}
+                    <td data-label="Actions" class="td-action" style="vertical-align:middle;">
+                      <div class="tpl-actions-col" style="width:94px;min-width:94px;margin:0 auto;">
+                        <button type="button" class="action-pill-btn pill-blue" data-manage-settle="${p.id}">${isSubmitted ? 'Edit Report' : 'Report'}</button>
+                        ${!isSubmitted ? `<button type="button" class="action-pill-btn pill-green" data-quick-full-settle="${p.id}">✓ Submit</button>` : ''}
                       </div>
                     </td>
                   </tr>
@@ -2108,43 +2592,43 @@ document.addEventListener('DOMContentLoaded', () => {
         const pid = Number(btn.getAttribute('data-quick-full-settle'));
         const partner = state.partners.find(x => x.id === pid);
         if (!partner) return;
-        const rem = partner.settlement.pendingAmount;
-        if (rem <= 0) return;
-        const utr = `AYU${String(Date.now()).slice(-7)}`;
-        const dt = todayISO();
-        partner.settlement.transactions.unshift({
-          id: `TX-${Date.now()}`,
-          date: dt,
-          amount: rem,
-          mode: 'NEFT/RTGS',
-          utr,
-          note: 'Quick Full Settlement'
-        });
-        const newPaid = partner.settlement.dealValue;
-        const metrics = computeSettlementMetrics({
-          dealValue: partner.settlement.dealValue,
-          commissionPct: partner.settlement.commissionPct,
-          paidAmount: newPaid
-        });
+        const dt = partner.settlement?.settledDate || todayISO();
         partner.settlement = {
           ...partner.settlement,
-          ...metrics,
-          paymentMode: 'NEFT/RTGS',
-          utrNumber: utr,
-          settledDate: dt
+          reportStatus: 'Submitted',
+          settlementStatus: 'Settled',
+          settledDate: dt,
+          notes: partner.settlement?.notes || 'Submitted by sales person'
         };
-        if (partner.status !== 'Onboarded') {
-          updateLeadStatus(partner.id, 'Onboarded', `Marked Onboarded after full settlement (${utr})`);
-        } else {
-          persistState();
-        }
-        showToast(`Full settlement of ${formatINR(rem)} recorded for ${partner.name} (UTR: ${utr})`);
+        persistState();
+        syncPartnerToServer(partner);
+        showToast(`Report submitted for ${partner.name}!`);
         renderSettlementsView();
       });
     });
 
     document.getElementById('exportSettlementCsvBtn')?.addEventListener('click', () => {
-      exportLeadsCSV(filtered, `AyushDoc_Settlement_Report_${todayISO()}.csv`);
+      if (filtered.length === 0) {
+        showToast('No reporting records to export.');
+        return;
+      }
+      const headers = ['Lead Name,Category,City,Phone,Lead Stage,Report Status,Submitted Date,Remarks,Sales Person'];
+      const rows = filtered.map(p => {
+        const repSt = getRepStatus(p);
+        const dt = p.settlement?.settledDate || '';
+        const notes = String(p.settlement?.notes || '').replace(/"/g, '""');
+        return `"${p.name}","${p.type}","${p.city}","${p.phone}","${p.status}","${repSt}","${dt}","${notes}","${p.assignedTo || ''}"`;
+      });
+      const blob = new Blob([[headers, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AyushDoc_Sales_Reporting_${todayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Exported Sales Person Reporting CSV!');
     });
 
     bindPaginationEvents(viewDynamic, 'settlements', 'settlementsPage', 'settlementsPageSize', renderSettlementsView);
@@ -2594,96 +3078,35 @@ document.addEventListener('DOMContentLoaded', () => {
   function openSettlementModal(partnerId, opts = {}) {
     const partner = state.partners.find(p => p.id === partnerId);
     if (!partner) return;
-    const s = partner.settlement;
+    const s = partner.settlement || {};
     const returnToLead = Boolean(opts.returnToLead);
+    const currentRepStatus = (s.reportStatus === 'Submitted' || s.settlementStatus === 'Settled') ? 'Submitted' : 'Pending';
 
-    modalContent.classList.add('modal-wide');
+    modalContent.classList.remove('modal-wide');
     modalContent.innerHTML = `
       <div class="modal-header">
-        <h3>💳 Settlement Tracking — ${partner.name}</h3>
+        <h3>📋 Sales Person Report — ${escHtml(partner.name)}</h3>
         <button type="button" class="modal-close" id="closeModalBtn">✕</button>
-      </div>
-      <div class="settlement-kpi-strip">
-        <div class="settlement-mini-box">
-          <div class="mini-lbl">Deal Value</div>
-          <div class="mini-val" id="settleModalDealDisp">${formatINR(s.dealValue)}</div>
-          <div class="entity-sub" id="settleModalCommDisp">Comm (${s.commissionPct}%): ${formatINR(s.commissionAmount)}</div>
-        </div>
-        <div class="settlement-mini-box">
-          <div class="mini-lbl">Total Paid</div>
-          <div class="mini-val" style="color:#15803d;" id="settleModalPaidDisp">${formatINR(s.paidAmount)}</div>
-          <div class="entity-sub" id="settleModalPctDisp">${s.settledPct}% settled</div>
-        </div>
-        <div class="settlement-mini-box">
-          <div class="mini-lbl">Pending Balance</div>
-          <div class="mini-val" style="color:${s.pendingAmount > 0 ? '#b91c1c' : '#15803d'};" id="settleModalPendDisp">${formatINR(s.pendingAmount)}</div>
-          <div class="entity-sub" id="settleModalStatusDisp">${s.settlementStatus}</div>
-        </div>
       </div>
 
       <form id="settlementForm">
         <div class="form-grid-2">
           <div class="form-group">
-            <label>Total Deal Value (₹) *</label>
-            <input type="number" name="dealValue" id="settleDealInput" min="0" value="${s.dealValue}" required />
-          </div>
-          <div class="form-group">
-            <label>Partner Commission (%)</label>
-            <input type="number" name="commissionPct" id="settleCommInput" min="0" max="100" value="${s.commissionPct}" />
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label>Record New Payment Amount (₹)</label>
-            <div style="display:flex;gap:6px;">
-              <input type="number" name="payAmount" id="settlePayInput" min="0" placeholder="0" value="${s.pendingAmount > 0 ? s.pendingAmount : 0}" style="flex:1;" />
-              <button type="button" class="action-pill-btn pill-green" id="fillFullBalBtn">Full Bal</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Payment Mode</label>
-            <select name="paymentMode">
-              ${['NEFT/RTGS', 'UPI', 'IMPS', 'Bank Transfer', 'Cheque', 'Cash'].map(m => `<option value="${m}" ${s.paymentMode === m ? 'selected' : ''}>${m}</option>`).join('')}
+            <label>Report Status *</label>
+            <select name="reportStatus" required>
+              <option value="Submitted" ${currentRepStatus === 'Submitted' ? 'selected' : ''}>Submitted</option>
+              <option value="Pending" ${currentRepStatus === 'Pending' ? 'selected' : ''}>Pending</option>
             </select>
           </div>
-        </div>
-
-        <div class="form-grid-2">
           <div class="form-group">
-            <label>UTR / Transaction Reference</label>
-            <input type="text" name="utrNumber" value="${s.utrNumber || ''}" placeholder="e.g. AYU26119981" />
-          </div>
-          <div class="form-group">
-            <label>Payment / Settlement Date</label>
-            <input type="date" name="settledDate" value="${todayISO()}" />
+            <label>Submission Date *</label>
+            <input type="date" name="settledDate" value="${escHtml(s.settledDate || todayISO())}" required />
           </div>
         </div>
 
         <div class="form-group">
-          <label>Settlement Remarks / Notes</label>
-          <input type="text" name="notes" value="${s.notes || ''}" placeholder="e.g. Final tranche cleared via HDFC NEFT" />
-        </div>
-
-        <div style="margin-top:8px;">
-          <div style="font-size:12.5px;font-weight:700;color:#334155;">Payment Ledger (${s.transactions.length} transactions)</div>
-          <div class="ledger-list">
-            ${s.transactions.length === 0
-              ? `<div class="entity-sub" style="padding:8px 0;">No settlement payments recorded yet.</div>`
-              : s.transactions.map((tx, idx) => `
-                  <div class="ledger-item">
-                    <div>
-                      <strong>${formatINR(tx.amount)}</strong> via <strong>${tx.mode}</strong>
-                      <div class="entity-sub">${tx.date} • UTR: ${tx.utr || 'N/A'}${tx.note ? ' • ' + tx.note : ''}</div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <span class="status-badge badge-completed">Paid</span>
-                      <button type="button" class="action-pill-btn" data-undo-tx="${idx}" title="Remove this payment entry" style="padding:3px 7px;font-size:11px;color:#b91c1c;border-color:#fecaca;">Undo</button>
-                    </div>
-                  </div>
-                `).join('')
-            }
-          </div>
+          <label>Remarks / Notes</label>
+          <textarea name="notes" rows="4" placeholder="Enter sales person reporting remarks or update...">${escHtml(s.notes || '')}</textarea>
         </div>
 
         <div class="modal-actions modal-actions-split">
@@ -2692,7 +3115,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="modal-actions-right">
             <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
-            <button type="submit" class="btn btn-whatsapp">💾 Save &amp; Record Settlement</button>
+            <button type="submit" class="btn btn-whatsapp">✓ Save &amp; Submit Report</button>
           </div>
         </div>
       </form>
@@ -2707,131 +3130,31 @@ document.addEventListener('DOMContentLoaded', () => {
       openLeadDetailModal(partner.id);
     });
 
-    const updateLivePreview = () => {
-      const deal = Math.max(0, Number(document.getElementById('settleDealInput')?.value) || 0);
-      const commPct = Math.max(0, Math.min(100, Number(document.getElementById('settleCommInput')?.value) || 0));
-      const addPay = Math.max(0, Number(document.getElementById('settlePayInput')?.value) || 0);
-      const previewPaid = Math.min(deal, s.paidAmount + addPay);
-      const previewMetrics = computeSettlementMetrics({ dealValue: deal, commissionPct: commPct, paidAmount: previewPaid });
-
-      const dealEl = document.getElementById('settleModalDealDisp');
-      const commEl = document.getElementById('settleModalCommDisp');
-      const paidEl = document.getElementById('settleModalPaidDisp');
-      const pctEl = document.getElementById('settleModalPctDisp');
-      const pendEl = document.getElementById('settleModalPendDisp');
-      const stEl = document.getElementById('settleModalStatusDisp');
-
-      if (dealEl) dealEl.textContent = formatINR(previewMetrics.dealValue);
-      if (commEl) commEl.textContent = `Comm (${previewMetrics.commissionPct}%): ${formatINR(previewMetrics.commissionAmount)}`;
-      if (paidEl) paidEl.textContent = formatINR(previewMetrics.paidAmount);
-      if (pctEl) pctEl.textContent = `${previewMetrics.settledPct}% settled${addPay > 0 ? ' (after save)' : ''}`;
-      if (pendEl) {
-        pendEl.textContent = formatINR(previewMetrics.pendingAmount);
-        pendEl.style.color = previewMetrics.pendingAmount > 0 ? '#b91c1c' : '#15803d';
-      }
-      if (stEl) stEl.textContent = previewMetrics.settlementStatus;
-    };
-
-    document.getElementById('settleDealInput')?.addEventListener('input', updateLivePreview);
-    document.getElementById('settleCommInput')?.addEventListener('input', updateLivePreview);
-    document.getElementById('settlePayInput')?.addEventListener('input', updateLivePreview);
-    updateLivePreview();
-
-    document.getElementById('fillFullBalBtn')?.addEventListener('click', () => {
-      const deal = Math.max(0, Number(document.getElementById('settleDealInput')?.value) || 0);
-      const rem = Math.max(0, deal - s.paidAmount);
-      const payEl = document.getElementById('settlePayInput');
-      if (payEl) payEl.value = rem;
-      updateLivePreview();
-      showToast(rem > 0 ? `Filled remaining balance: ${formatINR(rem)}` : 'This lead is already fully settled!');
-    });
-
-    modalContent.querySelectorAll('[data-undo-tx]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-undo-tx'));
-        const removed = partner.settlement.transactions.splice(idx, 1)[0];
-        const recalcPaid = partner.settlement.transactions.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-        const metrics = computeSettlementMetrics({
-          dealValue: partner.settlement.dealValue,
-          commissionPct: partner.settlement.commissionPct,
-          paidAmount: recalcPaid
-        });
-        partner.settlement = {
-          ...partner.settlement,
-          ...metrics,
-          paymentMode: partner.settlement.transactions[0]?.mode || '',
-          utrNumber: partner.settlement.transactions[0]?.utr || '',
-          settledDate: metrics.settlementStatus === 'Settled' ? (partner.settlement.transactions[0]?.date || '') : ''
-        };
-        persistState();
-        refreshCurrentView();
-        showToast(`Removed payment of ${formatINR(removed?.amount || 0)} from ledger`);
-        openSettlementModal(partner.id, { returnToLead });
-      });
-    });
-
     document.getElementById('settlementForm').onsubmit = (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const newDeal = Math.max(0, Number(fd.get('dealValue')) || 0);
-      const newComm = Math.max(0, Math.min(100, Number(fd.get('commissionPct')) || 0));
-      const addPay = Math.max(0, Number(fd.get('payAmount')) || 0);
-      const mode = fd.get('paymentMode').toString();
-      const utr = fd.get('utrNumber').toString().trim() || `AYU${String(Date.now()).slice(-7)}`;
-      const dt = fd.get('settledDate').toString() || todayISO();
-      const notes = fd.get('notes').toString().trim();
-
-      let totalPaid = s.paidAmount;
-      const remainingBefore = Math.max(0, newDeal - totalPaid);
-      if (addPay > 0 && remainingBefore === 0) {
-        showToast('Already fully settled! Increase Deal Value if adding more.');
-        return;
-      }
-
-      if (addPay > 0) {
-        const appliedPay = Math.min(addPay, remainingBefore);
-        if (appliedPay > 0) {
-          totalPaid += appliedPay;
-          partner.settlement.transactions.unshift({
-            id: `TX-${Date.now()}`,
-            date: dt,
-            amount: appliedPay,
-            mode,
-            utr,
-            note: notes || (totalPaid >= newDeal ? 'Full settlement completed' : 'Partial settlement payment')
-          });
-        }
-      }
-
-      const metrics = computeSettlementMetrics({
-        dealValue: newDeal,
-        commissionPct: newComm,
-        paidAmount: totalPaid
-      });
+      const reportStatus = fd.get('reportStatus')?.toString() === 'Submitted' ? 'Submitted' : 'Pending';
+      const dt = fd.get('settledDate')?.toString() || todayISO();
+      const notes = fd.get('notes')?.toString().trim() || '';
 
       partner.settlement = {
         ...partner.settlement,
-        ...metrics,
-        paymentMode: addPay > 0 ? mode : partner.settlement.paymentMode,
-        utrNumber: addPay > 0 ? utr : partner.settlement.utrNumber,
-        settledDate: metrics.settlementStatus === 'Settled' ? dt : partner.settlement.settledDate,
+        reportStatus,
+        settlementStatus: reportStatus === 'Submitted' ? 'Settled' : 'Unsettled',
+        settledDate: dt,
         notes
       };
 
-      if (metrics.settlementStatus === 'Settled' && partner.status !== 'Onboarded') {
-        updateLeadStatus(partner.id, 'Onboarded', `Full settlement completed (${utr})`);
-      } else {
-        persistState();
-      }
-
+      persistState();
+      syncPartnerToServer(partner);
       refreshCurrentView();
       window.AyushUserManagement?.logCrmEvent(
-        'SETTLEMENT_UPDATED',
+        'SALES_REPORT_UPDATED',
         'settlements',
         partner.id,
-        `Updated settlement for ${partner.name}: paid=${formatINR(partner.settlement.paidAmount)} (${partner.settlement.settlementStatus})`
+        `Updated sales report for ${partner.name}: ${reportStatus}${notes ? ' — ' + notes : ''}`
       );
-      showToast(`Settlement saved for ${partner.name} (${partner.settlement.settlementStatus})!`);
+      showToast(`Report ${reportStatus === 'Submitted' ? 'submitted' : 'saved as Pending'} for ${partner.name}!`);
       if (returnToLead) {
         openLeadDetailModal(partner.id);
       } else {
@@ -3150,6 +3473,7 @@ document.addEventListener('DOMContentLoaded', () => {
         note: note || `Follow-up updated from "${prevFollowup || 'Not set'}" to "${newFollowup}"`
       });
       persistState();
+      syncPartnerToServer(partner);
       closeModal();
       refreshCurrentView();
       showToast(`📅 Follow-up for ${partner.name} set to ${newFollowup}`);
@@ -3258,6 +3582,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateLeadStatus(partner.id, newStatus, note || `Status updated to ${newStatus}`, true);
       } else if (changed) {
         persistState();
+        syncPartnerToServer(partner);
       }
       if (changed) {
         refreshCurrentView();
@@ -3346,8 +3671,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bindPaginationEvents(viewDynamic, 'followups', 'followupsPage', 'followupsPageSize', renderFollowupsView);
   }
 
-  // ---- 1. WHATSAPP CAMPAIGNS VIEW (Clean, Minimal Broadcasts & Templates UI) ----
-  async function renderCampaignsView(filterSegment = 'All') {
+  // ---- 1. WHATSAPP CAMPAIGNS VIEW (Simplified Templates & Sent Campaigns) ----
+  async function renderCampaignsView(filterSegment = 'All', requestedTab) {
+    if (requestedTab) state.campaignsTab = requestedTab;
+    const activeTab = state.campaignsTab || 'templates';
+
     const filteredCampaigns = filterSegment === 'All'
       ? state.campaigns
       : state.campaigns.filter(c => c.segment.toLowerCase().includes(filterSegment.toLowerCase()));
@@ -3355,15 +3683,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const pager = paginateArray(filteredCampaigns, state.pagination.campaignsPage, state.pagination.campaignsPageSize);
     state.pagination.campaignsPage = pager.currentPage;
 
-    const totalSent = state.campaigns.reduce((acc, c) => acc + (Number(c.sent) || 0), 0);
-    const totalReplied = state.campaigns.reduce((acc, c) => acc + (Number(c.replied) || 0), 0);
-
     const segPillClass = (seg) => {
       const s = String(seg || '').toLowerCase();
       if (s.includes('clinic')) return 'wa-seg-clinics';
       if (s.includes('hosp')) return 'wa-seg-hospitals';
       return 'wa-seg-doctors';
     };
+
+    const cleanPreviewText = (txt) => String(txt || '')
+      .replace(/\{\{1\}\}/g, '[Name]')
+      .replace(/\{\{2\}\}/g, '[Details]')
+      .replace(/\{\{3\}\}/g, '[Ref]')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     let dbTemplates = [];
     try {
@@ -3375,9 +3707,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (n.includes('clinic')) seg = 'Clinics';
           else if (n.includes('hosp')) seg = 'Hospitals';
           return {
-            name: t.header_text || t.name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            name: (t.header_text && t.header_text.trim()) || t.name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
             segment: seg,
-            preview: t.body.slice(0, 110) + (t.body.length > 110 ? '...' : ''),
+            preview: cleanPreviewText(t.body),
             body: t.body
           };
         });
@@ -3388,135 +3720,195 @@ document.addEventListener('DOMContentLoaded', () => {
       {
         name: 'Doctor Onboarding Invite',
         segment: 'Doctors',
-        preview: 'Invite doctors to join AyushDoc+ Partner Network to digitize appointments & prescriptions.',
+        preview: 'Join AyushDoc+ Partner Network to digitize appointments & prescriptions.',
         body: 'Namaste Doctor, join AyushDoc+ Partner Network to digitize appointments & prescriptions. Reply YES for instant onboarding.'
       },
       {
         name: 'Clinic Partnership Outreach',
         segment: 'Clinics',
-        preview: 'Reach Ayurveda & Siddha clinics to list on AyushDoc+ and grow patient bookings.',
+        preview: 'List your Ayurveda/Siddha clinic on AyushDoc+ and grow patient bookings.',
         body: 'Greetings, list your Ayurveda/Siddha clinic on AyushDoc+ and grow patient bookings. Reply YES for quick setup.'
       },
       {
         name: 'Hospital Collaboration Drive',
         segment: 'Hospitals',
-        preview: 'Connect with multi-specialty AYUSH hospitals for integrated IPD/OPD referrals.',
+        preview: 'Partner with AyushDoc+ for integrated IPD/OPD referrals.',
         body: 'Dear Hospital Management, partner with AyushDoc+ for integrated IPD/OPD referrals. Reply DEMO to schedule a walkthrough.'
       }
     ];
 
     const templates = dbTemplates.length > 0 ? dbTemplates : defaultTemplates;
 
-    viewDynamic.innerHTML = `
-      <section class="wa-summary-strip">
-        <div class="wa-stat-card">
-          <div>
-            <div class="wa-stat-label">Total Campaigns</div>
-            <div class="wa-stat-value">${state.campaigns.length}</div>
-          </div>
-          <div class="wa-stat-icon ic-blue">📣</div>
-        </div>
-        <div class="wa-stat-card">
-          <div>
-            <div class="wa-stat-label">Messages Sent</div>
-            <div class="wa-stat-value">${totalSent.toLocaleString()}</div>
-          </div>
-          <div class="wa-stat-icon ic-green">✓</div>
-        </div>
-        <div class="wa-stat-card">
-          <div>
-            <div class="wa-stat-label">Partner Replies</div>
-            <div class="wa-stat-value">${totalReplied.toLocaleString()}</div>
-          </div>
-          <div class="wa-stat-icon ic-purple">💬</div>
-        </div>
-      </section>
+    const renderTemplateTableRows = (list) => {
+      if (list.length === 0) {
+        return `
+          <tr>
+            <td colspan="4" style="text-align:center;padding:24px;color:#64748b;">
+              No message templates found.
+            </td>
+          </tr>
+        `;
+      }
+      return list.map(t => `
+        <tr>
+          <td data-label="Template Name" class="td-primary" style="white-space:nowrap;">
+            <strong>${escHtml(t.name)}</strong>
+          </td>
+          <td data-label="Audience" style="white-space:nowrap;">
+            <span class="wa-seg-pill ${segPillClass(t.segment)}">${escHtml(t.segment)}</span>
+          </td>
+          <td data-label="Message Preview">
+            <div class="wa-tpl-preview-cell" title="${escHtml(t.preview)}">${escHtml(t.preview)}</div>
+          </td>
+          <td data-label="Action" class="td-action" style="white-space:nowrap;text-align:right;">
+            <button type="button" class="wa-action-btn use-template-btn" data-tpl-idx="${t._origIdx}">
+              ${waSvgIcon}
+              <span>Use Template</span>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    };
 
-      <div class="panel-card">
-        <div class="panel-header">
-          <div class="panel-title">
-            <h2>Quick Message Templates</h2>
-          </div>
+    const indexedTemplates = templates.map((t, i) => ({ ...t, _origIdx: i }));
+
+    viewDynamic.innerHTML = `
+      <div class="settings-tabs-bar">
+        <div class="filter-tabs" id="waCampaignPageTabs">
+          <button type="button" class="filter-tab ${activeTab === 'templates' ? 'active' : ''}" data-camp-tab="templates">Message Templates (<span id="waTplCountBadge">${templates.length}</span>)</button>
+          <button type="button" class="filter-tab ${activeTab === 'history' ? 'active' : ''}" data-camp-tab="history">Sent Campaigns (${state.campaigns.length})</button>
         </div>
-        <div class="wa-tpl-grid">
-          ${templates.map((t, idx) => `
-            <div class="wa-tpl-card">
-              <div class="wa-tpl-head">
-                <div class="wa-tpl-title">${t.name}</div>
-                <span class="wa-seg-pill ${segPillClass(t.segment)}">${t.segment}</span>
-              </div>
-              <div class="wa-tpl-msg">${t.preview}</div>
-              <div class="wa-tpl-foot">
-                <button type="button" class="wa-action-btn use-template-btn" data-tpl-idx="${idx}">
-                  ${waSvgIcon}
-                  <span>Use Template</span>
-                </button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
+        <button type="button" class="btn btn-whatsapp" id="inlineLaunchCampaignBtn">+ New Broadcast</button>
       </div>
 
-      <div class="panel-card">
-        <div class="panel-header broadcast-toolbar">
-          <div class="filter-tabs" id="campaignSegmentTabs">
-            ${['All', 'Doctors', 'Clinics', 'Hospitals'].map(seg => {
-              const count = seg === 'All'
-                ? state.campaigns.length
-                : state.campaigns.filter(c => c.segment.toLowerCase().includes(seg.toLowerCase())).length;
-              return `
-                <button class="filter-tab ${filterSegment === seg ? 'active' : ''}" data-seg="${seg}">
-                  ${seg === 'All' ? `All (${count})` : `${seg} (${count})`}
-                </button>
-              `;
-            }).join('')}
+      ${activeTab === 'templates' ? `
+        <div class="panel-card">
+          <div class="wa-tpl-toolbar" style="margin-bottom:14px;">
+            <div class="filter-tabs" id="waTplAudienceTabs">
+              ${['All', 'Doctors', 'Clinics', 'Hospitals'].map(seg => `
+                <button type="button" class="filter-tab ${seg === 'All' ? 'active' : ''}" data-tpl-seg="${seg}">${seg}</button>
+              `).join('')}
+            </div>
+            <input type="text" id="waTplSearchInput" class="wa-tpl-search" placeholder="Search templates..." />
           </div>
-          <button type="button" class="btn btn-whatsapp" id="inlineLaunchCampaignBtn">+ New Broadcast</button>
-        </div>
-        <div class="table-no-scroll table-compact">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Campaign</th>
-                <th>Audience</th>
-                <th>Date</th>
-                <th>Sent</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${pager.pageItems.map(c => `
+          <div class="table-no-scroll table-compact">
+            <table class="data-table wa-tpl-table">
+              <thead>
                 <tr>
-                  <td data-label="Campaign" class="td-primary"><strong>${c.title}</strong></td>
-                  <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${c.segment}</span></td>
-                  <td data-label="Date" style="white-space:nowrap;">${c.date}</td>
-                  <td data-label="Sent" style="white-space:nowrap;"><strong>${c.sent.toLocaleString()}</strong></td>
-                  <td data-label="Status"><span class="status-badge badge-completed">${c.status}</span></td>
-                  <td data-label="Action" class="td-action">
-                    <div class="followup-actions">
+                  <th style="width:24%;">Template Name</th>
+                  <th style="width:110px;">Audience</th>
+                  <th>Message Preview</th>
+                  <th style="width:140px;text-align:right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="waQuickTplTbody">
+                ${renderTemplateTableRows(indexedTemplates)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : `
+        <div class="panel-card">
+          <div class="panel-header broadcast-toolbar">
+            <div class="filter-tabs" id="campaignSegmentTabs">
+              ${['All', 'Doctors', 'Clinics', 'Hospitals'].map(seg => {
+                const count = seg === 'All'
+                  ? state.campaigns.length
+                  : state.campaigns.filter(c => c.segment.toLowerCase().includes(seg.toLowerCase())).length;
+                return `
+                  <button class="filter-tab ${filterSegment === seg ? 'active' : ''}" data-seg="${seg}">
+                    ${seg === 'All' ? `All (${count})` : `${seg} (${count})`}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          <div class="table-no-scroll table-compact">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Audience</th>
+                  <th>Date</th>
+                  <th>Sent</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pager.pageItems.length === 0 ? `
+                  <tr>
+                    <td colspan="6" style="text-align:center;padding:28px;color:#64748b;">
+                      No campaigns sent yet. Pick a template or click <strong>+ New Broadcast</strong> to launch your first campaign.
+                    </td>
+                  </tr>
+                ` : pager.pageItems.map(c => `
+                  <tr>
+                    <td data-label="Campaign" class="td-primary"><strong>${c.title}</strong></td>
+                    <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${c.segment}</span></td>
+                    <td data-label="Date" style="white-space:nowrap;">${c.date}</td>
+                    <td data-label="Sent" style="white-space:nowrap;"><strong>${c.sent.toLocaleString()}</strong></td>
+                    <td data-label="Status"><span class="status-badge badge-completed">${c.status}</span></td>
+                    <td data-label="Action" class="td-action" style="text-align:right;">
                       <button type="button" class="wa-action-btn clone-campaign-btn" data-title="${c.title}" data-seg="${c.segment}">
                         ${waSvgIcon}
                         <span>Send Again</span>
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBarHTML(pager, state.pagination.campaignsPageSize, 'campaigns')}
         </div>
-        ${renderPaginationBarHTML(pager, state.pagination.campaignsPageSize, 'campaigns')}
-      </div>
+      `}
     `;
+
+    viewDynamic.querySelectorAll('#waCampaignPageTabs [data-camp-tab]').forEach(tab => {
+      tab.addEventListener('click', () => {
+        renderCampaignsView(filterSegment, tab.getAttribute('data-camp-tab'));
+      });
+    });
 
     document.getElementById('inlineLaunchCampaignBtn')?.addEventListener('click', () => openWaCampaignModal());
 
-    viewDynamic.querySelectorAll('.use-template-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const t = templates[Number(btn.getAttribute('data-tpl-idx'))];
-        openWaCampaignModal(t.name, t.segment, t.body);
+    let activeTplSeg = 'All';
+    const tplTbody = document.getElementById('waQuickTplTbody');
+    const tplCountBadge = document.getElementById('waTplCountBadge');
+    const tplSearchInput = document.getElementById('waTplSearchInput');
+
+    const applyTemplateFilter = () => {
+      const q = (tplSearchInput?.value || '').trim().toLowerCase();
+      const filteredTpls = indexedTemplates.filter(t => {
+        const matchSeg = activeTplSeg === 'All' || t.segment.toLowerCase() === activeTplSeg.toLowerCase();
+        const matchQ = !q
+          || t.name.toLowerCase().includes(q)
+          || t.preview.toLowerCase().includes(q)
+          || t.segment.toLowerCase().includes(q);
+        return matchSeg && matchQ;
       });
+      if (tplTbody) tplTbody.innerHTML = renderTemplateTableRows(filteredTpls);
+      if (tplCountBadge) tplCountBadge.textContent = filteredTpls.length;
+    };
+
+    tplSearchInput?.addEventListener('input', applyTemplateFilter);
+
+    viewDynamic.querySelectorAll('#waTplAudienceTabs .filter-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        viewDynamic.querySelectorAll('#waTplAudienceTabs .filter-tab').forEach(b => b.classList.remove('active'));
+        tab.classList.add('active');
+        activeTplSeg = tab.getAttribute('data-tpl-seg') || 'All';
+        applyTemplateFilter();
+      });
+    });
+
+    tplTbody?.addEventListener('click', (e) => {
+      const useBtn = e.target.closest('.use-template-btn');
+      if (useBtn) {
+        const t = templates[Number(useBtn.getAttribute('data-tpl-idx'))];
+        if (t) openWaCampaignModal(t.name, t.segment, t.body);
+      }
     });
 
     viewDynamic.querySelectorAll('.clone-campaign-btn').forEach(btn => {
@@ -3530,17 +3922,294 @@ document.addEventListener('DOMContentLoaded', () => {
     viewDynamic.querySelectorAll('#campaignSegmentTabs .filter-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         state.pagination.campaignsPage = 1;
-        renderCampaignsView(tab.getAttribute('data-seg'));
+        renderCampaignsView(tab.getAttribute('data-seg'), 'history');
       });
     });
 
     bindPaginationEvents(viewDynamic, 'campaigns', 'campaignsPage', 'campaignsPageSize', () => {
-      renderCampaignsView(filterSegment);
+      renderCampaignsView(filterSegment, 'history');
     });
   }
 
-  // ---- 2. CAMPAIGN REPORTS VIEW (Simplified KPIs + Vertical Bar Chart + Donut Chart) ----
+  // ---- 2. CAMPAIGN & UPLOADED LEADS REPORTS VIEW (Dynamic Funnel + Audience Share Donut + Breakdown) ----
   function renderReportsView() {
+    if (!state.reportsMode) {
+      state.reportsMode = state.partners.length > 0 ? 'leads' : 'campaigns';
+    }
+    // Auto-switch to Leads Analytics when user has uploaded/assigned leads and 0 campaigns
+    if (state.reportsMode === 'campaigns' && state.campaigns.length === 0 && state.partners.length > 0 && !state.reportsModeUserSelected) {
+      state.reportsMode = 'leads';
+    }
+
+    const mode = state.reportsMode;
+    const segPillClass = (seg) => {
+      const s = String(seg || '').toLowerCase();
+      if (s.includes('clinic')) return 'wa-seg-clinics';
+      if (s.includes('hosp')) return 'wa-seg-hospitals';
+      return 'wa-seg-doctors';
+    };
+
+    const segDefs = [
+      { key: 'Doctors', color: '#2563eb' },
+      { key: 'Clinics', color: '#16a34a' },
+      { key: 'Hospitals', color: '#7c3aed' }
+    ];
+    const radius = 62;
+    const circumference = 2 * Math.PI * radius;
+    const chartTop = 26;
+    const chartBottom = 154;
+    const maxH = chartBottom - chartTop;
+
+    const modeTabsHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+        <div class="filter-tabs">
+          <button type="button" class="filter-tab ${mode === 'leads' ? 'active' : ''}" data-rep-mode="leads">
+            📊 Uploaded Leads Analytics (${state.partners.length})
+          </button>
+          <button type="button" class="filter-tab ${mode === 'campaigns' ? 'active' : ''}" data-rep-mode="campaigns">
+            💬 WhatsApp Campaigns (${state.campaigns.length})
+          </button>
+        </div>
+        <div style="font-size:12px;color:#64748b;">
+          ${mode === 'leads'
+            ? 'Live metrics synced automatically from uploaded &amp; assigned leads'
+            : 'Metrics from launched WhatsApp broadcast campaigns'}
+        </div>
+      </div>
+    `;
+
+    if (mode === 'leads') {
+      const leads = state.partners || [];
+      const totalLeads = leads.length;
+      const isContacted = (p) => ['Contacted', 'Interested', 'Meeting', 'Onboarded'].includes(p.status);
+      const isInterested = (p) => ['Interested', 'Meeting', 'Onboarded'].includes(p.status);
+      const isOnboarded = (p) => p.status === 'Onboarded';
+      const isReported = (p) => p.settlement?.reportStatus === 'Submitted' || p.settlement?.settlementStatus === 'Settled';
+
+      const totalContacted = leads.filter(isContacted).length;
+      const totalInterested = leads.filter(isInterested).length;
+      const totalOnboarded = leads.filter(isOnboarded).length;
+      const totalReported = leads.filter(isReported).length;
+
+      const contactedPct = totalLeads ? ((totalContacted / totalLeads) * 100).toFixed(1) : '0.0';
+      const interestedPct = totalLeads ? ((totalInterested / totalLeads) * 100).toFixed(1) : '0.0';
+      const onboardedPct = totalLeads ? ((totalOnboarded / totalLeads) * 100).toFixed(1) : '0.0';
+
+      const maxVal = Math.max(1, totalLeads);
+      const bars = [
+        { label: 'Uploaded', sub: totalLeads ? '100%' : '0.0%', val: totalLeads, color: '#2563eb', x: 48 },
+        { label: 'Contacted', sub: `${contactedPct}%`, val: totalContacted, color: '#0d9488', x: 146 },
+        { label: 'Interested', sub: `${interestedPct}%`, val: totalInterested, color: '#16a34a', x: 244 },
+        { label: 'Onboarded', sub: `${onboardedPct}%`, val: totalOnboarded, color: '#f59e0b', x: 342 }
+      ].map(b => {
+        const h = b.val === 0 ? 4 : Math.max(12, Math.round((b.val / maxVal) * maxH));
+        return { ...b, h, y: chartBottom - h };
+      });
+
+      const segTotals = segDefs.map(sd => {
+        const list = leads.filter(p => String(p.type || '').toLowerCase() === sd.key.toLowerCase());
+        const count = list.length;
+        const onboarded = list.filter(isOnboarded).length;
+        const share = totalLeads ? Math.round((count / totalLeads) * 100) : 0;
+        const oRate = count ? ((onboarded / count) * 100).toFixed(1) : '0.0';
+        return { ...sd, count, onboarded, share, oRate };
+      });
+      let offsetAcc = 0;
+      const donutSegments = segTotals.map(st => {
+        const len = totalLeads ? (st.count / totalLeads) * circumference : 0;
+        const seg = { ...st, dash: `${len.toFixed(1)} ${(circumference - len).toFixed(1)}`, offset: (-offsetAcc).toFixed(1) };
+        offsetAcc += len;
+        return seg;
+      });
+
+      // Group uploaded leads by Upload Batch / Source + Category
+      const groupMap = new Map();
+      leads.forEach(p => {
+        const batchLabel = (p.uploadBatch || p.leadSource || 'Uploaded Leads').trim();
+        const cat = p.type || 'Doctors';
+        const key = `${batchLabel}|||${cat}`;
+        if (!groupMap.has(key)) {
+          groupMap.set(key, { batch: batchLabel, segment: cat, total: 0, contacted: 0, interested: 0, onboarded: 0, reported: 0 });
+        }
+        const g = groupMap.get(key);
+        g.total += 1;
+        if (isContacted(p)) g.contacted += 1;
+        if (isInterested(p)) g.interested += 1;
+        if (isOnboarded(p)) g.onboarded += 1;
+        if (isReported(p)) g.reported += 1;
+      });
+      const breakdownRows = Array.from(groupMap.values()).sort((a, b) => b.total - a.total);
+      const pager = paginateArray(breakdownRows, state.pagination.campaignsPage, state.pagination.campaignsPageSize);
+      state.pagination.campaignsPage = pager.currentPage;
+
+      viewDynamic.innerHTML = `
+        ${modeTabsHTML}
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-blue">
+            <div class="kpi-details">
+              <div class="kpi-title">Uploaded Leads</div>
+              <div class="kpi-value">${totalLeads.toLocaleString()}</div>
+              <div class="kpi-trend"><span class="trend-sub">${breakdownRows.length} audience groups</span></div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-details">
+              <div class="kpi-title">Contacted</div>
+              <div class="kpi-value">${contactedPct}%</div>
+              <div class="kpi-trend"><span class="trend-sub">${totalContacted.toLocaleString()} reached</span></div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-orange">
+            <div class="kpi-details">
+              <div class="kpi-title">Interested / Meeting</div>
+              <div class="kpi-value">${interestedPct}%</div>
+              <div class="kpi-trend"><span class="trend-sub">${totalInterested.toLocaleString()} active prospects</span></div>
+            </div>
+          </div>
+          <div class="kpi-card kpi-purple">
+            <div class="kpi-details">
+              <div class="kpi-title">Onboarded</div>
+              <div class="kpi-value">${totalOnboarded.toLocaleString()}</div>
+              <div class="kpi-trend"><span class="trend-up">${onboardedPct}%</span> <span class="trend-sub">${totalReported} reports submitted</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rep-charts-grid">
+          <div class="panel-card">
+            <div class="panel-header" style="margin-bottom:8px;">
+              <div class="panel-title"><h2>Lead Funnel Overview</h2></div>
+            </div>
+            <svg viewBox="0 0 440 198" class="rep-bar-svg">
+              <g stroke="#eef2f7" stroke-width="1">
+                <line x1="20" y1="26" x2="420" y2="26" />
+                <line x1="20" y1="69" x2="420" y2="69" />
+                <line x1="20" y1="112" x2="420" y2="112" />
+                <line x1="20" y1="154" x2="420" y2="154" stroke="#cbd5e1" />
+              </g>
+              ${bars.map(b => `
+                <g>
+                  <rect x="${b.x}" y="${b.y}" width="52" height="${b.h}" rx="8" fill="${b.color}" opacity="0.92" />
+                  <text x="${b.x + 26}" y="${b.y - 8}" text-anchor="middle" fill="#0f2547" font-size="12" font-weight="800">${b.val.toLocaleString()}</text>
+                  <text x="${b.x + 26}" y="173" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">${b.label}</text>
+                  <text x="${b.x + 26}" y="189" text-anchor="middle" fill="#64748b" font-size="11" font-weight="600">${b.sub}</text>
+                </g>
+              `).join('')}
+            </svg>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header" style="margin-bottom:8px;">
+              <div class="panel-title"><h2>Audience Share</h2></div>
+            </div>
+            <div class="rep-donut-layout">
+              <svg viewBox="0 0 160 160" class="rep-donut-svg">
+                <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#eef2f7" stroke-width="18" />
+                <g transform="rotate(-90 80 80)">
+                  ${donutSegments.map(seg => `
+                    <circle cx="80" cy="80" r="${radius}" fill="none" stroke="${seg.color}" stroke-width="18"
+                      stroke-dasharray="${seg.dash}" stroke-dashoffset="${seg.offset}" />
+                  `).join('')}
+                </g>
+                <text x="80" y="76" text-anchor="middle" fill="#0f2547" font-size="19" font-weight="800">${totalLeads.toLocaleString()}</text>
+                <text x="80" y="94" text-anchor="middle" fill="#64748b" font-size="11" font-weight="600">Total Leads</text>
+              </svg>
+              <div class="rep-donut-legend">
+                ${segTotals.map(st => `
+                  <div class="rep-legend-row">
+                    <div class="rep-legend-left">
+                      <span class="rep-legend-dot" style="background:${st.color};"></span>
+                      <span>${st.key}</span>
+                    </div>
+                    <div class="rep-legend-right">
+                      <div>${st.share}% <span style="font-weight:500;color:#64748b;">(${st.count})</span></div>
+                      <div class="rep-legend-sub">${st.oRate}% onboarded</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title"><h2>Uploaded Leads Breakdown (${breakdownRows.length})</h2></div>
+            <button type="button" class="btn btn-outline" id="exportReportCsvBtn">📥 Export CSV</button>
+          </div>
+          <div class="table-no-scroll table-compact">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Batch / Source</th>
+                  <th>Audience</th>
+                  <th>Uploaded</th>
+                  <th>Contacted</th>
+                  <th>Interested / Meeting</th>
+                  <th>Onboarded</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pager.pageItems.length === 0 ? `
+                  <tr>
+                    <td colspan="6" style="text-align:center;padding:32px;color:#64748b;">
+                      No leads uploaded or assigned yet. Once Admin uploads and assigns leads, the funnel and breakdown will appear automatically here.
+                    </td>
+                  </tr>
+                ` : pager.pageItems.map(g => {
+                  const cRate = g.total ? Math.round((g.contacted / g.total) * 100) : 0;
+                  const iRate = g.total ? Math.round((g.interested / g.total) * 100) : 0;
+                  const oRate = g.total ? ((g.onboarded / g.total) * 100).toFixed(1) : '0.0';
+                  return `
+                    <tr>
+                      <td data-label="Batch / Source" class="td-primary"><strong>${escHtml(g.batch)}</strong></td>
+                      <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(g.segment)}">${escHtml(g.segment)}</span></td>
+                      <td data-label="Uploaded"><strong>${g.total.toLocaleString()}</strong></td>
+                      <td data-label="Contacted">${g.contacted.toLocaleString()} <span class="entity-sub">(${cRate}%)</span></td>
+                      <td data-label="Interested / Meeting">${g.interested.toLocaleString()} <span class="entity-sub">(${iRate}%)</span></td>
+                      <td data-label="Onboarded"><strong style="color:#15803d;">${g.onboarded.toLocaleString()}</strong> <span class="entity-sub">(${oRate}%)</span></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBarHTML(pager, state.pagination.campaignsPageSize, 'campaigns')}
+        </div>
+      `;
+
+      viewDynamic.querySelectorAll('[data-rep-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reportsMode = btn.getAttribute('data-rep-mode');
+          state.reportsModeUserSelected = true;
+          state.pagination.campaignsPage = 1;
+          renderReportsView();
+        });
+      });
+
+      document.getElementById('exportReportCsvBtn')?.addEventListener('click', () => {
+        if (breakdownRows.length === 0) {
+          showToast('No uploaded leads to export yet.');
+          return;
+        }
+        const headers = ['Batch / Source,Audience,Uploaded,Contacted,Interested / Meeting,Onboarded,Reports Submitted'];
+        const rows = breakdownRows.map(g =>
+          `"${g.batch}","${g.segment}",${g.total},${g.contacted},${g.interested},${g.onboarded},${g.reported}`
+        );
+        const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+        const link = document.createElement('a');
+        link.setAttribute('href', encodeURI(csvContent));
+        link.setAttribute('download', `AyushDoc_Leads_Funnel_Report_${todayISO()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast('Exported Leads Funnel Report CSV!');
+      });
+
+      bindPaginationEvents(viewDynamic, 'campaigns', 'campaignsPage', 'campaignsPageSize', renderReportsView);
+      return;
+    }
+
     const pager = paginateArray(state.campaigns, state.pagination.campaignsPage, state.pagination.campaignsPageSize);
     state.pagination.campaignsPage = pager.currentPage;
 
@@ -3553,34 +4222,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const readPct = totalDelivered ? ((totalRead / totalDelivered) * 100).toFixed(1) : '0.0';
     const replyPct = totalRead ? ((totalReplied / totalRead) * 100).toFixed(1) : '0.0';
 
-    const segPillClass = (seg) => {
-      const s = String(seg || '').toLowerCase();
-      if (s.includes('clinic')) return 'wa-seg-clinics';
-      if (s.includes('hosp')) return 'wa-seg-hospitals';
-      return 'wa-seg-doctors';
-    };
-
     // Vertical column chart geometry
     const maxVal = Math.max(1, totalSent);
-    const chartTop = 26;
-    const chartBottom = 154;
-    const maxH = chartBottom - chartTop;
     const bars = [
-      { label: 'Sent', sub: '100%', val: totalSent, color: '#2563eb', x: 48 },
+      { label: 'Sent', sub: totalSent ? '100%' : '0.0%', val: totalSent, color: '#2563eb', x: 48 },
       { label: 'Delivered', sub: `${delivPct}%`, val: totalDelivered, color: '#0d9488', x: 146 },
       { label: 'Read', sub: `${readPct}%`, val: totalRead, color: '#16a34a', x: 244 },
       { label: 'Replied', sub: `${replyPct}%`, val: totalReplied, color: '#f59e0b', x: 342 }
     ].map(b => {
-      const h = Math.max(10, Math.round((b.val / maxVal) * maxH));
+      const h = b.val === 0 ? 4 : Math.max(10, Math.round((b.val / maxVal) * maxH));
       return { ...b, h, y: chartBottom - h };
     });
 
     // Dynamic Audience Share Donut Ring geometry
-    const segDefs = [
-      { key: 'Doctors', color: '#2563eb' },
-      { key: 'Clinics', color: '#16a34a' },
-      { key: 'Hospitals', color: '#7c3aed' }
-    ];
     const segTotals = segDefs.map(sd => {
       const list = state.campaigns.filter(c => c.segment.toLowerCase().includes(sd.key.toLowerCase()));
       const sent = list.reduce((s, c) => s + c.sent, 0);
@@ -3590,8 +4244,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const rRate = read ? ((replied / read) * 100).toFixed(1) : '0.0';
       return { ...sd, sent, share, rRate };
     });
-    const radius = 62;
-    const circumference = 2 * Math.PI * radius;
     let offsetAcc = 0;
     const donutSegments = segTotals.map(st => {
       const len = totalSent ? (st.sent / totalSent) * circumference : 0;
@@ -3601,6 +4253,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     viewDynamic.innerHTML = `
+      ${modeTabsHTML}
       <div class="kpi-grid">
         <div class="kpi-card kpi-blue">
           <div class="kpi-details">
@@ -3707,14 +4360,20 @@ document.addEventListener('DOMContentLoaded', () => {
               </tr>
             </thead>
             <tbody>
-              ${pager.pageItems.map(c => {
+              ${pager.pageItems.length === 0 ? `
+                <tr>
+                  <td colspan="6" style="text-align:center;padding:32px;color:#64748b;">
+                    No campaign performance data yet. Once you launch your first WhatsApp campaign, your metrics will appear here.
+                  </td>
+                </tr>
+              ` : pager.pageItems.map(c => {
                 const dRate = c.sent ? Math.round((c.delivered / c.sent) * 100) : 0;
                 const rRate = c.delivered ? Math.round((c.read / c.delivered) * 100) : 0;
                 const convRate = c.read ? ((c.replied / c.read) * 100).toFixed(1) : '0.0';
                 return `
                   <tr>
-                    <td data-label="Campaign" class="td-primary"><strong>${c.title}</strong></td>
-                    <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${c.segment}</span></td>
+                    <td data-label="Campaign" class="td-primary"><strong>${escHtml(c.title)}</strong></td>
+                    <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${escHtml(c.segment)}</span></td>
                     <td data-label="Sent"><strong>${c.sent.toLocaleString()}</strong></td>
                     <td data-label="Delivered">${c.delivered.toLocaleString()} <span class="entity-sub">(${dRate}%)</span></td>
                     <td data-label="Read">${c.read.toLocaleString()} <span class="entity-sub">(${rRate}%)</span></td>
@@ -3729,7 +4388,20 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
+    viewDynamic.querySelectorAll('[data-rep-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.reportsMode = btn.getAttribute('data-rep-mode');
+        state.reportsModeUserSelected = true;
+        state.pagination.campaignsPage = 1;
+        renderReportsView();
+      });
+    });
+
     document.getElementById('exportReportCsvBtn')?.addEventListener('click', () => {
+      if (state.campaigns.length === 0) {
+        showToast('No campaigns to export yet.');
+        return;
+      }
       const headers = ['Campaign Name,Segment,Launch Date,Status,Sent,Delivered,Read,Replied'];
       const rows = state.campaigns.map(c =>
         `"${c.title}","${c.segment}","${c.date}","${c.status}",${c.sent},${c.delivered},${c.read},${c.replied}`
@@ -3783,9 +4455,11 @@ document.addEventListener('DOMContentLoaded', () => {
     viewDynamic.innerHTML = `<div class="panel-card"><div class="um-empty-state">User Management module is loading...</div></div>`;
   }
 
-  // ---- CRM & WABA SETTINGS VIEW (4 Sections, Real API Connectivity, Encrypted Storage & Templates) ----
-  async function renderSettingsView() {
-    viewDynamic.innerHTML = `<div class="panel-card"><div class="um-empty-state">Loading CRM &amp; WhatsApp Business API settings...</div></div>`;
+  // ---- SIMPLIFIED CRM & WHATSAPP SETTINGS VIEW ----
+  async function renderSettingsView(requestedTab) {
+    if (requestedTab) state.settingsTab = requestedTab;
+    const activeTab = state.settingsTab || 'general';
+    viewDynamic.innerHTML = `<div class="panel-card"><div class="um-empty-state">Loading settings...</div></div>`;
 
     const syncSidebarWabaCard = (cfg) => {
       const stEl = document.querySelector('.waba-status');
@@ -3799,17 +4473,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    let cfg, templates, webhookEvents = [], webhookTelemetry = {};
+    const formatTemplateTitle = (t) => {
+      if (t.header_text && t.header_text.trim()) return t.header_text.trim();
+      return String(t.name || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    };
+
+    let cfg, templates;
     try {
-      const [cfgRes, tplRes, whRes] = await Promise.all([
+      const [cfgRes, tplRes] = await Promise.all([
         fetchJson('/api/settings/waba'),
-        fetchJson('/api/settings/templates'),
-        fetchJson('/api/settings/waba/webhook-events?limit=10').catch(() => ({ events: [], telemetry: {} }))
+        fetchJson('/api/settings/templates')
       ]);
       cfg = cfgRes.settings;
       templates = tplRes.templates || [];
-      webhookEvents = whRes.events || [];
-      webhookTelemetry = whRes.telemetry || {};
       syncSidebarWabaCard(cfg);
     } catch (err) {
       viewDynamic.innerHTML = `<div class="panel-card"><div class="um-alert um-alert-error">Could not load Settings: ${escHtml(err.message)}</div></div>`;
@@ -3819,139 +4495,165 @@ document.addEventListener('DOMContentLoaded', () => {
     const stLower = (cfg.connection_status || 'Disconnected').toLowerCase();
     const bannerCls = stLower === 'connected' ? 'st-connected' : stLower === 'error' ? 'st-error' : 'st-disconnected';
     const pillCls = stLower === 'connected' ? 'pill-connected' : stLower === 'error' ? 'pill-error' : 'pill-disconnected';
-    const checkedLabel = cfg.last_checked_at
-      ? `Last verified: ${new Date(cfg.last_checked_at).toLocaleString('en-IN')}`
-      : 'Not verified yet';
 
     viewDynamic.innerHTML = `
-      <div class="waba-status-banner ${bannerCls}" id="wabaStatusBanner">
-        <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="waba-status-pill ${pillCls}"><span class="waba-status-dot"></span> ${escHtml(cfg.connection_status)}</span>
-            <strong style="font-size:14.5px;color:#0f2547;">WhatsApp Business Cloud API</strong>
-            <span class="entity-sub">${escHtml(checkedLabel)}</span>
-          </div>
-          <div class="entity-sub" style="margin-top:6px;color:#334155;" id="wabaStatusDetail">${escHtml(cfg.connection_message)}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-whatsapp" id="testWabaConnBtn">Test Connection</button>
+      <div class="settings-tabs-bar">
+        <div class="filter-tabs" id="settingsNavTabs">
+          <button type="button" class="filter-tab ${activeTab === 'general' ? 'active' : ''}" data-settings-tab="general">General &amp; WhatsApp</button>
+          <button type="button" class="filter-tab ${activeTab === 'templates' ? 'active' : ''}" data-settings-tab="templates">Message Templates (${templates.length})</button>
+          <button type="button" class="filter-tab ${activeTab === 'webhook' ? 'active' : ''}" data-settings-tab="webhook">Webhook</button>
         </div>
       </div>
 
       <div id="settingsAlertBox"></div>
 
-      <form id="crmWabaSettingsForm" novalidate>
-        <div class="settings-sections-grid">
-          <!-- SECTION 1: ORGANIZATION DETAILS -->
-          <div class="panel-card">
-            <div class="panel-header" style="margin-bottom:14px;">
-              <div class="panel-title"><h2>1. Organization Details</h2></div>
-            </div>
-            <p class="settings-card-sub">Your clinic network identity displayed across partner communications and reports.</p>
-            <div class="form-group">
-              <label>Organization Name *</label>
-              <input type="text" name="org_name" value="${escHtml(cfg.org_name)}" required placeholder="e.g. AyushDoc+ Partner CRM" />
-            </div>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label>Support Email</label>
-                <input type="email" name="org_email" value="${escHtml(cfg.org_email)}" placeholder="support@ayushdoc.in" />
+      ${activeTab === 'general' ? `
+        <div class="waba-status-banner ${bannerCls}" id="wabaStatusBanner">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="waba-status-pill ${pillCls}"><span class="waba-status-dot"></span> ${escHtml(cfg.connection_status)}</span>
+            <strong style="font-size:14px;color:#0f2547;">WhatsApp Business API</strong>
+          </div>
+          <button type="button" class="btn btn-whatsapp" id="testWabaConnBtn">Test Connection</button>
+        </div>
+
+        <form id="crmWabaSettingsForm" novalidate>
+          <div class="settings-sections-grid">
+            <div class="panel-card">
+              <div class="panel-header" style="margin-bottom:14px;">
+                <div class="panel-title"><h2>Organization</h2></div>
               </div>
               <div class="form-group">
-                <label>Support Phone</label>
-                <input type="text" name="org_phone" value="${escHtml(cfg.org_phone)}" placeholder="+91 484 299 8800" />
+                <label>Organization Name *</label>
+                <input type="text" name="org_name" value="${escHtml(cfg.org_name)}" required placeholder="e.g. AyushDoc+ Partner CRM" />
               </div>
-            </div>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label>Timezone</label>
-                <select name="org_timezone">
-                  ${['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York'].map(tz =>
-                    `<option value="${tz}" ${cfg.org_timezone === tz ? 'selected' : ''}>${tz}</option>`
-                  ).join('')}
-                </select>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label>Support Email</label>
+                  <input type="email" name="org_email" value="${escHtml(cfg.org_email)}" placeholder="support@ayushdoc.in" />
+                </div>
+                <div class="form-group">
+                  <label>Support Phone</label>
+                  <input type="text" name="org_phone" value="${escHtml(cfg.org_phone)}" placeholder="+91 484 299 8800" />
+                </div>
               </div>
               <div class="form-group">
-                <label>Office Address / City</label>
+                <label>City / Location</label>
                 <input type="text" name="org_address" value="${escHtml(cfg.org_address)}" placeholder="e.g. Kochi, Kerala" />
               </div>
             </div>
-          </div>
 
-          <!-- SECTION 2: WHATSAPP BUSINESS API CONFIGURATION -->
-          <div class="panel-card">
-            <div class="panel-header" style="margin-bottom:14px;">
-              <div class="panel-title"><h2>2. WhatsApp Business API Configuration</h2></div>
-            </div>
-            <p class="settings-card-sub">Connect your Meta WhatsApp Cloud API credentials. Access tokens are encrypted before saving.</p>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label>WhatsApp Business Account (WABA) ID</label>
-                <input type="text" name="waba_id" value="${escHtml(cfg.waba_id)}" placeholder="e.g. 1668505274797804" />
+            <div class="panel-card">
+              <div class="panel-header" style="margin-bottom:14px;">
+                <div class="panel-title"><h2>WhatsApp Business API</h2></div>
               </div>
-              <div class="form-group">
-                <label>Phone Number ID</label>
-                <input type="text" name="phone_number_id" value="${escHtml(cfg.phone_number_id)}" placeholder="Meta Phone Number ID" />
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label>WABA ID</label>
+                  <input type="text" name="waba_id" value="${escHtml(cfg.waba_id)}" placeholder="e.g. 1668505274797804" />
+                </div>
+                <div class="form-group">
+                  <label>Phone Number ID</label>
+                  <input type="text" name="phone_number_id" value="${escHtml(cfg.phone_number_id)}" placeholder="Meta Phone Number ID" />
+                </div>
               </div>
-            </div>
-            <div class="form-grid-2">
               <div class="form-group">
                 <label>Display Phone Number</label>
                 <input type="text" name="display_phone" value="${escHtml(cfg.display_phone)}" placeholder="+91 98470 99880" />
               </div>
               <div class="form-group">
-                <label>Meta Graph API Version</label>
-                <select name="api_version">
-                  ${['v21.0', 'v20.0', 'v19.0', 'v18.0'].map(v =>
-                    `<option value="${v}" ${cfg.api_version === v ? 'selected' : ''}>${v}</option>`
-                  ).join('')}
-                </select>
+                <label>
+                  Access Token
+                  ${cfg.has_access_token ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved</span>` : `<span class="status-badge badge-inactive" style="margin-left:6px;font-size:10.5px;">Not Set</span>`}
+                </label>
+                <div style="display:flex;gap:8px;">
+                  <input type="password" name="access_token" id="wabaTokenInput" autocomplete="new-password" placeholder="${cfg.has_access_token ? 'Leave blank to keep saved token' : 'Paste Meta Access Token'}" style="flex:1;" />
+                  <button type="button" class="action-pill-btn" id="toggleTokenVisBtn">Show</button>
+                </div>
               </div>
-            </div>
-            <div class="form-group">
-              <label>
-                Permanent Access Token
-                ${cfg.has_access_token ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved (${escHtml(cfg.access_token_hint)})</span>` : `<span class="status-badge badge-inactive" style="margin-left:6px;font-size:10.5px;">Not Set</span>`}
-              </label>
-              <div style="display:flex;gap:8px;">
-                <input type="password" name="access_token" id="wabaTokenInput" autocomplete="new-password" placeholder="${cfg.has_access_token ? 'Leave blank to keep saved encrypted token' : 'Paste Meta Permanent Access Token'}" style="flex:1;" />
-                <button type="button" class="action-pill-btn" id="toggleTokenVisBtn">Show</button>
-              </div>
-              <span class="settings-helper">Stored encrypted on the server and never exposed in plain text.</span>
             </div>
           </div>
-        </div>
 
-        <!-- SECTION 3: WEBHOOK CONFIGURATION -->
-        <div class="panel-card" style="margin-top:18px;">
-          <div class="panel-header" style="margin-bottom:14px;">
-            <div class="panel-title"><h2>3. Webhook Configuration</h2></div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="status-badge ${cfg.webhook_verified ? 'badge-completed' : 'badge-pending'}">
-                ${cfg.webhook_verified ? 'Webhook Verified ✓' : 'Webhook Unverified'}
-              </span>
-              <button type="button" class="btn btn-outline" id="verifyWebhookBtn">Verify Webhook</button>
-            </div>
+          <div class="settings-sticky-bar" style="margin-top:16px;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
           </div>
-          <p class="settings-card-sub">Receive real-time delivery receipts, incoming partner inquiries, and automated lead updates from Meta WhatsApp Cloud API.</p>
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label>CRM Webhook Receiver Endpoint</label>
-              <div style="display:flex;gap:8px;">
-                <input type="text" readonly value="${escHtml(cfg.webhook_endpoint)}" id="crmWebhookEndpointInput" style="background:#f8fafc;flex:1;" />
-                <button type="button" class="action-pill-btn pill-blue" id="copyWebhookEndpointBtn">Copy</button>
+        </form>
+      ` : activeTab === 'templates' ? `
+        <div class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title"><h2>Message Templates (${templates.length})</h2></div>
+            <button type="button" class="btn btn-primary" id="addWabaTemplateBtn">+ Add Template</button>
+          </div>
+          ${templates.length === 0 ? `
+            <div class="um-empty-state">
+              <h3>No message templates yet</h3>
+              <p>Add a WhatsApp message template or load the standard defaults.</p>
+              <button type="button" class="btn btn-outline" id="seedEmptyTemplatesBtn" style="margin-top:10px;">Load Default Templates</button>
+            </div>
+          ` : `
+            <div class="table-no-scroll table-compact">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:24%;">Template Name</th>
+                    <th>Message</th>
+                    <th style="width:110px;">Status</th>
+                    <th style="width:96px;text-align:center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${templates.map(t => `
+                    <tr>
+                      <td data-label="Template Name" class="td-primary">
+                        <strong>${escHtml(formatTemplateTitle(t))}</strong>
+                      </td>
+                      <td data-label="Message">
+                        <div style="max-width:460px;white-space:normal;font-size:13px;color:#334155;line-height:1.5;">${escHtml(t.body)}</div>
+                      </td>
+                      <td data-label="Status">
+                        <span class="status-badge ${t.status === 'Approved' ? 'badge-completed' : t.status === 'Paused' ? 'badge-inactive' : 'badge-pending'}">${escHtml(t.status)}</span>
+                      </td>
+                      <td data-label="Actions" class="td-action" style="vertical-align:middle;">
+                        <div class="tpl-actions-col" style="margin:0 auto;">
+                          <button type="button" class="action-pill-btn pill-green" data-copy-tpl="${t.id}" title="Copy message">Copy</button>
+                          <button type="button" class="action-pill-btn pill-blue" data-edit-tpl="${t.id}">Edit</button>
+                          <button type="button" class="action-pill-btn pill-red" data-del-tpl="${t.id}" data-del-name="${escHtml(formatTemplateTitle(t))}">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      ` : `
+        <form id="crmWebhookSettingsForm" novalidate>
+          <div class="panel-card">
+            <div class="panel-header" style="margin-bottom:14px;">
+              <div class="panel-title"><h2>Webhook</h2></div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="status-badge ${cfg.webhook_verified ? 'badge-completed' : 'badge-pending'}">
+                  ${cfg.webhook_verified ? 'Verified ✓' : 'Unverified'}
+                </span>
+                <button type="button" class="btn btn-outline" id="verifyWebhookBtn">Verify Webhook</button>
               </div>
-              <span class="settings-helper">Expose over HTTPS (e.g., via reverse proxy or tunnel) and paste into Meta App Dashboard.</span>
             </div>
-            <div class="form-group">
-              <label>External Callback URL (HTTPS)</label>
-              <input type="url" name="webhook_url" value="${escHtml(cfg.webhook_url)}" placeholder="https://crm.yourdomain.com/api/whatsapp/webhook" />
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Webhook Endpoint URL</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="text" readonly value="${escHtml(cfg.webhook_endpoint)}" id="crmWebhookEndpointInput" style="background:#f8fafc;flex:1;" />
+                  <button type="button" class="action-pill-btn pill-blue" id="copyWebhookEndpointBtn">Copy</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Callback URL (HTTPS)</label>
+                <input type="url" name="webhook_url" value="${escHtml(cfg.webhook_url)}" placeholder="https://crm.yourdomain.com/api/whatsapp/webhook" />
+              </div>
             </div>
-          </div>
-          <div class="form-grid-2">
             <div class="form-group">
               <label>
-                Webhook Verify Token
+                Verify Token
                 ${cfg.has_verify_token ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved</span>` : ''}
               </label>
               <div style="display:flex;gap:8px;">
@@ -3959,165 +4661,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 <button type="button" class="action-pill-btn" id="genVerifyTokenBtn">Generate</button>
               </div>
             </div>
-            <div class="form-group">
-              <label>
-                Meta App Secret (for X-Hub-Signature-256)
-                ${cfg.has_webhook_secret ? `<span class="status-badge badge-completed" style="margin-left:6px;font-size:10.5px;">Saved &amp; Active</span>` : '<span class="status-badge badge-inactive" style="margin-left:6px;font-size:10.5px;">Optional</span>'}
-              </label>
-              <input type="password" name="webhook_secret" autocomplete="new-password" placeholder="${cfg.has_webhook_secret ? 'Leave blank to keep saved secret' : 'Optional Meta App Secret'}" />
+            <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+              <button type="submit" class="btn btn-primary" id="saveWebhookBtn">Save Webhook</button>
             </div>
           </div>
-
-          <!-- Webhook Health & Real-time Telemetry -->
-          <div style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <strong style="font-size:13.5px;color:#0f2547;">Live Webhook Telemetry &amp; Health</strong>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <span class="status-badge ${cfg.has_webhook_secret ? 'badge-completed' : 'badge-inactive'}">
-                  ${cfg.has_webhook_secret ? 'HMAC-SHA256 Active 🔒' : 'Signature Optional'}
-                </span>
-                <span class="status-badge badge-completed">Idempotency Protected 🛡️</span>
-              </div>
-            </div>
-
-            <div class="webhook-telemetry-grid">
-              <div class="webhook-metric-card">
-                <div class="webhook-metric-val">${escHtml(cfg.webhook_events_count || webhookTelemetry.events_count || 0)}</div>
-                <div class="webhook-metric-lbl">Total Events Processed</div>
-              </div>
-              <div class="webhook-metric-card">
-                <div class="webhook-metric-val" style="color:#16a34a;">${escHtml(cfg.webhook_messages_count || webhookTelemetry.messages_count || 0)}</div>
-                <div class="webhook-metric-lbl">Inbound Lead Replies</div>
-              </div>
-              <div class="webhook-metric-card">
-                <div class="webhook-metric-val" style="color:#0284c7;">${escHtml(cfg.webhook_statuses_count || webhookTelemetry.statuses_count || 0)}</div>
-                <div class="webhook-metric-lbl">Delivery Receipts</div>
-              </div>
-              <div class="webhook-metric-card">
-                <div class="webhook-metric-val" style="color:#d97706;">${escHtml(cfg.webhook_duplicates_count || webhookTelemetry.duplicates_count || 0)}</div>
-                <div class="webhook-metric-lbl">Duplicates Prevented</div>
-              </div>
-            </div>
-
-            <div style="font-size:12px;color:#64748b;margin-bottom:12px;">
-              <strong>Last Activity:</strong> ${cfg.last_webhook_event_at ? `${new Date(cfg.last_webhook_event_at).toLocaleString('en-IN')} (${escHtml(cfg.last_webhook_event_type || '')}${cfg.last_webhook_event_sender ? ' from ' + escHtml(cfg.last_webhook_event_sender) : ''})` : 'No webhook events recorded yet.'}
-            </div>
-
-            <!-- Simulation & Verification Controls -->
-            <div class="webhook-sim-bar">
-              <strong style="font-size:12.5px;color:#14532d;">🧪 Local Testing &amp; Simulation:</strong>
-              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDoctorReplyBtn">Simulate Doctor Reply ("Yes, Interested")</button>
-              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDeliveryReceiptBtn">Simulate Status ("read")</button>
-              <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;" id="simDuplicateTestBtn">Test Duplicate Prevention</button>
-            </div>
-
-            <!-- Recent Webhook Events Log -->
-            <div style="margin-top:14px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                <span style="font-size:12.5px;font-weight:700;color:#0f2547;">Recent Webhook Events Log (${webhookEvents.length})</span>
-                <button type="button" class="action-pill-btn" id="refreshWhLogBtn">Refresh Log</button>
-              </div>
-              ${webhookEvents.length === 0 ? `
-                <div style="font-size:12px;color:#94a3b8;padding:8px 0;">No incoming webhook events recorded yet. Use the simulation buttons above to test in real-time.</div>
-              ` : `
-                <div class="table-no-scroll table-compact" style="max-height:220px;overflow-y:auto;">
-                  <table class="data-table" style="font-size:12px;">
-                    <thead>
-                      <tr>
-                        <th>Time</th>
-                        <th>Type</th>
-                        <th>Sender / Recipient</th>
-                        <th>Content / Status</th>
-                        <th>Dedup Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${webhookEvents.map(e => `
-                        <tr>
-                          <td style="white-space:nowrap;color:#64748b;">${new Date(e.created_at).toLocaleTimeString('en-IN')}</td>
-                          <td><span class="status-badge ${e.event_type === 'message' ? 'badge-interested' : e.event_type === 'status' ? 'badge-contacted' : 'badge-pending'}">${escHtml(e.event_type)}</span></td>
-                          <td><strong>${escHtml(e.sender || e.recipient || 'Meta')}</strong></td>
-                          <td><div style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(e.message_body || e.delivery_status || '')}</div></td>
-                          <td>
-                            ${e.is_duplicate
-                              ? '<span class="status-badge badge-lost" title="Duplicate event dropped">Duplicate Skipped</span>'
-                              : '<span class="status-badge badge-completed">Processed</span>'
-                            }
-                          </td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
-                </div>
-              `}
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-sticky-bar" style="margin-top:16px;">
-          <span class="entity-sub">Changes are validated on the server and saved directly to your CRM SQLite database.</span>
-          <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Configuration</button>
-        </div>
-      </form>
-
-      <!-- SECTION 4: MESSAGE TEMPLATES -->
-      <div class="panel-card" style="margin-top:18px;">
-        <div class="panel-header">
-          <div class="panel-title"><h2>4. Message Templates (${templates.length})</h2></div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline" id="seedDefaultTemplatesBtn" title="Load standard pre-approved AYUSH templates">⚡ Load Standard Templates</button>
-            <button type="button" class="btn btn-primary" id="addWabaTemplateBtn">+ Add Template</button>
-          </div>
-        </div>
-        <p class="settings-card-sub">Create and manage reusable WhatsApp message templates stored in your CRM database. These templates power broadcast campaigns, automated onboarding notices, and 1-click partner outreach.</p>
-        ${templates.length === 0 ? `
-          <div class="um-empty-state">
-            <h3>No message templates yet</h3>
-            <p>Click <strong>+ Add Template</strong> to create your first template, or click <strong>⚡ Load Standard Templates</strong> to populate pre-approved AYUSH templates.</p>
-            <button type="button" class="btn btn-primary" id="seedEmptyTemplatesBtn" style="margin-top:10px;">⚡ Load Standard AYUSH Templates</button>
-          </div>
-        ` : `
-          <div class="table-no-scroll table-compact">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Template Name</th>
-                  <th>Category</th>
-                  <th>Language</th>
-                  <th>Header &amp; Message Preview</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${templates.map(t => `
-                  <tr>
-                    <td class="td-primary">
-                      <strong>${escHtml(t.name)}</strong>
-                      ${t.header_text ? `<div class="entity-sub" style="font-weight:600;color:#0b57d0;">Header: ${escHtml(t.header_text)}</div>` : ''}
-                    </td>
-                    <td><span class="wa-seg-pill wa-seg-doctors">${escHtml(t.category)}</span></td>
-                    <td>${escHtml((t.language || 'en').toUpperCase())}</td>
-                    <td>
-                      <div style="max-width:340px;white-space:normal;font-size:12.5px;color:#334155;line-height:1.45;">${escHtml(t.body)}</div>
-                      ${t.footer_text ? `<div class="entity-sub" style="color:#64748b;font-size:11.5px;margin-top:2px;">Footer: ${escHtml(t.footer_text)}</div>` : ''}
-                    </td>
-                    <td><span class="status-badge ${t.status === 'Approved' ? 'badge-completed' : t.status === 'Paused' ? 'badge-inactive' : 'badge-pending'}">${escHtml(t.status)}</span></td>
-                    <td class="td-action" style="vertical-align:middle;">
-                      <div class="tpl-actions-col">
-                        <button type="button" class="action-pill-btn pill-green" data-copy-tpl="${t.id}" title="Copy template body">Copy</button>
-                        <button type="button" class="action-pill-btn pill-blue" data-edit-tpl="${t.id}">Edit</button>
-                        <button type="button" class="action-pill-btn pill-red" data-del-tpl="${t.id}" data-del-name="${escHtml(t.name)}">Delete</button>
-                      </div>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `}
-      </div>
+        </form>
+      `}
     `;
+
+    viewDynamic.querySelectorAll('#settingsNavTabs [data-settings-tab]').forEach(tab => {
+      tab.addEventListener('click', () => {
+        renderSettingsView(tab.getAttribute('data-settings-tab'));
+      });
+    });
 
     const alertBox = document.getElementById('settingsAlertBox');
     const showSettingsAlert = (type, msg) => {
@@ -4145,10 +4701,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const rand = 'ayush_wh_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 8);
       const inp = document.getElementById('webhookVerifyTokenInput');
       if (inp) inp.value = rand;
-      showToast('Generated verify token — click Save Configuration to store it.');
+      showToast('Generated verify token — click Save Webhook to store it.');
     });
 
-    // Save Configuration with loading state + duplicate-request prevention
+    // Save General & WhatsApp Settings
     let isSaving = false;
     document.getElementById('crmWabaSettingsForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -4167,7 +4723,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const res = await fetchJson('/api/settings/waba', { method: 'PUT', body: JSON.stringify(payload) });
         showToast(res.message);
-        await renderSettingsView();
+        await renderSettingsView('general');
         const box = document.getElementById('settingsAlertBox');
         if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
       } catch (err) {
@@ -4175,7 +4731,31 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(err.message);
       } finally {
         isSaving = false;
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Configuration'; }
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Settings'; }
+      }
+    });
+
+    // Save Webhook Settings
+    document.getElementById('crmWebhookSettingsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isSaving) return;
+      const saveBtn = document.getElementById('saveWebhookBtn');
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      isSaving = true;
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+      try {
+        const res = await fetchJson('/api/settings/waba', { method: 'PUT', body: JSON.stringify(payload) });
+        showToast(res.message);
+        await renderSettingsView('webhook');
+        const box = document.getElementById('settingsAlertBox');
+        if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
+      } catch (err) {
+        showSettingsAlert('error', err.message);
+        showToast(err.message);
+      } finally {
+        isSaving = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Webhook'; }
       }
     });
 
@@ -4187,17 +4767,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const form = document.getElementById('crmWabaSettingsForm');
       const fd = form ? new FormData(form) : new FormData();
       isTesting = true;
-      if (btn) { btn.disabled = true; btn.textContent = 'Testing Connection...'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
       try {
         const res = await fetchJson('/api/settings/waba/test-connection', {
           method: 'POST',
           body: JSON.stringify({
             phone_number_id: fd.get('phone_number_id') || '',
-            api_version: fd.get('api_version') || 'v21.0',
+            api_version: cfg.api_version || 'v21.0',
             access_token: fd.get('access_token') || ''
           })
         });
-        await renderSettingsView();
+        await renderSettingsView('general');
         const box = document.getElementById('settingsAlertBox');
         if (res.ok) {
           showToast(res.message);
@@ -4207,7 +4787,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (box) box.innerHTML = `<div class="um-alert um-alert-error">WhatsApp API Error: ${escHtml(res.error)}</div>`;
         }
       } catch (err) {
-        await renderSettingsView();
+        await renderSettingsView('general');
         const box = document.getElementById('settingsAlertBox');
         if (box) box.innerHTML = `<div class="um-alert um-alert-error">${escHtml(err.message)}</div>`;
         showToast(err.message);
@@ -4230,7 +4810,7 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({ webhook_verify_token: tokenVal })
         });
         showToast(res.message);
-        await renderSettingsView();
+        await renderSettingsView('webhook');
         const box = document.getElementById('settingsAlertBox');
         if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
       } catch (err) {
@@ -4242,98 +4822,40 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    // Webhook event simulations
-    const runWebhookSimulation = async (payload, successMsg) => {
-      try {
-        const res = await fetchJson('/api/settings/waba/simulate-webhook', {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        showToast(successMsg || res.message);
-        await renderSettingsView();
-        const box = document.getElementById('settingsAlertBox');
-        if (box) box.innerHTML = `<div class="um-alert um-alert-success">${escHtml(res.message)}</div>`;
-      } catch (err) {
-        showSettingsAlert('error', err.message);
-        showToast(err.message);
-      }
-    };
-
-    document.getElementById('simDoctorReplyBtn')?.addEventListener('click', () => {
-      runWebhookSimulation(
-        { type: 'inbound_message', sender_phone: '+91 98470 11223', sender_name: 'Dr. Remya Prabha', message_text: 'Namaste AyushDoc+, I am interested in onboarding our clinic!' },
-        'Simulated inbound WhatsApp reply from Dr. Remya Prabha! Lead status updated in CRM.'
-      );
-    });
-
-    document.getElementById('simDeliveryReceiptBtn')?.addEventListener('click', () => {
-      runWebhookSimulation(
-        { type: 'delivery_status', delivery_status: 'read', sender_phone: '+91 98470 11223' },
-        'Simulated WhatsApp delivery receipt (read) recorded in telemetry.'
-      );
-    });
-
-    document.getElementById('simDuplicateTestBtn')?.addEventListener('click', () => {
-      runWebhookSimulation(
-        { type: 'inbound_message', is_duplicate_test: true, sender_phone: '+91 98470 55112', message_text: 'Duplicate test probe' },
-        'Duplicate event sent! Verified that idempotency engine prevented duplicate write.'
-      );
-    });
-
-    document.getElementById('refreshWhLogBtn')?.addEventListener('click', async () => {
-      await renderSettingsView();
-      showToast('Webhook event log refreshed.');
-    });
-
-    // Message Templates Modal (Create / Edit)
+    // Simplified Message Templates Modal (Create / Edit)
     const openTemplateModal = (tpl = null) => {
       const isEdit = Boolean(tpl);
-      const t = tpl || { name: '', category: 'UTILITY', language: 'en', header_text: '', body: '', footer_text: '', status: 'Draft' };
-      modalContent.classList.add('modal-wide');
+      const t = tpl || { name: '', category: 'UTILITY', language: 'en', header_text: '', body: '', footer_text: '', status: 'Approved' };
+      const friendlyTitle = isEdit ? formatTemplateTitle(t) : '';
+      modalContent.classList.remove('modal-wide');
       modalContent.innerHTML = `
         <div class="modal-header">
-          <h3>${isEdit ? `Edit Message Template — ${escHtml(t.name)}` : 'Add WhatsApp Message Template'}</h3>
+          <h3>${isEdit ? 'Edit Template' : 'Add Message Template'}</h3>
           <button type="button" class="modal-close" id="closeModalBtn">✕</button>
         </div>
         <div id="wabaTplModalAlert"></div>
         <form id="wabaTplForm">
+          <div class="form-group">
+            <label>Template Name *</label>
+            <input type="text" name="title" value="${escHtml(friendlyTitle)}" required placeholder="e.g. Doctor Onboarding Welcome" />
+          </div>
           <div class="form-grid-2">
-            <div class="form-group">
-              <label>Template Name *</label>
-              <input type="text" name="name" value="${escHtml(t.name)}" required placeholder="e.g. doctor_onboarding_welcome" />
-            </div>
             <div class="form-group">
               <label>Category</label>
               <select name="category">
                 ${['UTILITY', 'MARKETING', 'AUTHENTICATION'].map(c => `<option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
             </div>
-          </div>
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label>Language Code</label>
-              <select name="language">
-                ${['en', 'ml', 'hi', 'ta'].map(l => `<option value="${l}" ${t.language === l ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('')}
-              </select>
-            </div>
             <div class="form-group">
               <label>Status</label>
               <select name="status">
-                ${['Draft', 'Approved', 'Paused'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                ${['Approved', 'Draft', 'Paused'].map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label>Header Text (Optional)</label>
-            <input type="text" name="header_text" value="${escHtml(t.header_text)}" placeholder="e.g. AyushDoc+ Partner Update" />
-          </div>
-          <div class="form-group">
-            <label>Message Body *</label>
+            <label>Message *</label>
             <textarea name="body" rows="4" required placeholder="Namaste {{1}}, thank you for partnering with AyushDoc+.">${escHtml(t.body)}</textarea>
-          </div>
-          <div class="form-group">
-            <label>Footer Text (Optional)</label>
-            <input type="text" name="footer_text" value="${escHtml(t.footer_text)}" placeholder="e.g. AyushDoc+ Partner Desk" />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
@@ -4350,7 +4872,17 @@ document.addEventListener('DOMContentLoaded', () => {
         ev.preventDefault();
         if (tplSaving) return;
         const btn = document.getElementById('saveWabaTplBtn');
-        const payload = Object.fromEntries(new FormData(ev.target).entries());
+        const raw = Object.fromEntries(new FormData(ev.target).entries());
+        const title = String(raw.title || '').trim();
+        const payload = {
+          name: isEdit ? t.name : title,
+          header_text: title,
+          category: raw.category || 'UTILITY',
+          language: t.language || 'en',
+          body: String(raw.body || '').trim(),
+          footer_text: '',
+          status: raw.status || 'Approved'
+        };
         tplSaving = true;
         if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
         try {
@@ -4359,7 +4891,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : await fetchJson('/api/settings/templates', { method: 'POST', body: JSON.stringify(payload) });
           closeModal();
           showToast(res.message);
-          await renderSettingsView();
+          await renderSettingsView('templates');
         } catch (err) {
           document.getElementById('wabaTplModalAlert').innerHTML = `<div class="um-alert um-alert-error">${escHtml(err.message)}</div>`;
         } finally {
@@ -4371,17 +4903,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('addWabaTemplateBtn')?.addEventListener('click', () => openTemplateModal(null));
 
-    const triggerSeedDefaults = async () => {
+    document.getElementById('seedEmptyTemplatesBtn')?.addEventListener('click', async () => {
       try {
         const res = await fetchJson('/api/settings/templates/reset-defaults', { method: 'POST' });
-        showToast(res.message || 'Standard AYUSH templates loaded!');
-        await renderSettingsView();
+        showToast(res.message || 'Default templates loaded!');
+        await renderSettingsView('templates');
       } catch (err) {
         showToast(err.message);
       }
-    };
-    document.getElementById('seedDefaultTemplatesBtn')?.addEventListener('click', triggerSeedDefaults);
-    document.getElementById('seedEmptyTemplatesBtn')?.addEventListener('click', triggerSeedDefaults);
+    });
 
     viewDynamic.querySelectorAll('[data-copy-tpl]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -4389,7 +4919,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const t = templates.find(x => x.id === tid);
         if (t && t.body) {
           navigator.clipboard?.writeText(t.body);
-          showToast(`Copied "${t.name}" body to clipboard!`);
+          showToast(`Copied "${formatTemplateTitle(t)}" to clipboard!`);
         }
       });
     });
@@ -4407,7 +4937,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const res = await fetchJson(`/api/settings/templates/${tid}`, { method: 'DELETE' });
           showToast(res.message || `Deleted template ${name}`);
-          await renderSettingsView();
+          await renderSettingsView('templates');
         } catch (err) {
           showToast(err.message);
         }
@@ -4749,6 +5279,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function switchView(viewKey, searchQuery = '') {
     closeMobileSidebar();
+
+    // Enforce module view access BEFORE changing headings, active nav, or rendering the page
+    const authSnap = getAuthPermissionsSnapshot();
+    if (authSnap.authenticated && authSnap.user && !canAccessView(viewKey, { allowOwnProfile: true })) {
+      const fallback = getFirstAllowedView();
+      if (fallback && fallback !== viewKey) {
+        if (window.history?.replaceState) {
+          window.history.replaceState(null, '', '#' + fallback);
+        } else {
+          window.location.hash = '#' + fallback;
+        }
+        showToast('You do not have access to that section.');
+        switchView(fallback);
+        return;
+      }
+      return;
+    }
+
     if (state.currentView !== viewKey) {
       state.pagination.partnersPage = 1;
       state.pagination.followupsPage = 1;
@@ -4764,6 +5312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pageMainHeading.innerHTML = meta.title;
     pageSubHeading.textContent = meta.sub;
     syncHeaderActions(viewKey);
+    syncRoleScopedControls();
 
     if (viewKey === 'dashboard') {
       viewDashboard.style.display = 'flex';
@@ -4850,14 +5399,48 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.addEventListener('ayush-auth-changed', (e) => {
+    state.authAuthenticated = Boolean(e.detail && (e.detail.authenticated || e.detail.user));
+    state.authUser = e.detail?.user || null;
+    state.authPermissions = e.detail?.permissions || {};
     syncSidebarAuth(e.detail);
+    syncSidebarPermissions();
+    if (state.authAuthenticated) {
+      loadScopedLeadsFromServer();
+    } else {
+      state.partners = [];
+      state.campaigns = [];
+      state.isAdmin = false;
+      state.salespeople = [];
+      state.uploadHistory = [];
+      syncRoleScopedControls();
+      syncDashboardCounts();
+      renderDashboardFollowups();
+      renderDashboardCampaigns();
+    }
   });
 
-  // Check auth status immediately on load
+  // Check auth status immediately on load and fetch user-scoped leads & campaigns from SQLite
   fetchJson('/api/auth/status').then(status => {
+    state.authAuthenticated = Boolean(status && status.authenticated && status.user);
+    state.authUser = status?.user || null;
+    state.authPermissions = status?.permissions || {};
     syncSidebarAuth(status);
+    syncSidebarPermissions();
+    renderUserDropdown();
+    if (status && status.authenticated) {
+      loadScopedLeadsFromServer();
+    } else {
+      syncRoleScopedControls();
+      syncDashboardCounts();
+      renderDashboardFollowups();
+      renderDashboardCampaigns();
+    }
   }).catch(() => {
+    state.authAuthenticated = false;
+    state.authUser = null;
+    state.authPermissions = {};
     syncSidebarAuth(null);
+    syncSidebarPermissions();
   });
 
   // ---- SIDEBAR CLICK LISTENERS ----
@@ -4993,6 +5576,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayRole = authUser ? authUser.role_name : (document.getElementById('headerUserOrg')?.textContent || 'AyushDoc+ CRM');
     const displayEmail = authUser ? authUser.email : 'Not signed in';
 
+    const canUM = canAccessView('user-management');
+    const canTeam = canAccessView('team');
+    const canSettings = canAccessView('settings');
+
     userDropdown.innerHTML = `
       <div class="dropdown-head" style="flex-direction:column;align-items:flex-start;gap:2px;">
         <strong>${displayName} — ${displayRole}</strong>
@@ -5000,14 +5587,12 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       ${authUser ? `
         <button class="menu-list-item" id="umProfileMenuBtn">👤 My Account &amp; Security</button>
-        <button class="menu-list-item" id="umManageMenuBtn">🛡️ User Management</button>
-        <button class="menu-list-item" id="teamMenuBtn">👥 Team &amp; Roles</button>
-        <button class="menu-list-item" id="wabaSettingsMenuBtn">⚙️ WABA &amp; CRM Settings</button>
+        ${canUM ? `<button class="menu-list-item" id="umManageMenuBtn">🛡️ User Management</button>` : ''}
+        ${canTeam ? `<button class="menu-list-item" id="teamMenuBtn">👥 Team &amp; Roles</button>` : ''}
+        ${canSettings ? `<button class="menu-list-item" id="wabaSettingsMenuBtn">⚙️ WABA &amp; CRM Settings</button>` : ''}
         <button class="menu-list-item danger" id="signOutMenuBtn">🚪 Sign Out</button>
       ` : `
         <button class="menu-list-item" id="umSignInMenuBtn">🔐 Sign In / Setup Admin</button>
-        <button class="menu-list-item" id="teamMenuBtn">👥 Team &amp; Roles</button>
-        <button class="menu-list-item" id="wabaSettingsMenuBtn">⚙️ WABA &amp; CRM Settings</button>
       `}
     `;
 
@@ -5396,12 +5981,29 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function openAddPartnerModal() {
+    if (!state.isAdmin) {
+      showToast('Only Admin / Super Admin can add and assign fresh leads.');
+      return;
+    }
+    const defaultAssigneeId = state.uploadAssignUserId
+      || (state.salespeople.find(u => u.role_slug !== 'super_admin' && u.role_slug !== 'admin')?.id || state.salespeople[0]?.id || '');
+
     modalContent.innerHTML = `
       <div class="modal-header">
-        <h3>Add New Partner</h3>
+        <h3>Add &amp; Assign Fresh Lead</h3>
         <button class="modal-close" id="closeModalBtn">✕</button>
       </div>
       <form id="addPartnerForm">
+        <div class="form-group">
+          <label>Assign To Sales Person *</label>
+          <select name="assigned_user_id" required>
+            ${state.salespeople.map(u => `
+              <option value="${u.id}" ${String(defaultAssigneeId) === String(u.id) ? 'selected' : ''}>
+                ${escHtml(u.full_name)} (${escHtml(u.role_name)} — ${escHtml(u.email)})
+              </option>
+            `).join('')}
+          </select>
+        </div>
         <div class="form-group">
           <label>Partner Name *</label>
           <input type="text" name="name" placeholder="e.g. Dr. Nair / Prana Ayurveda Clinic" required />
@@ -5433,7 +6035,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="modal-actions modal-actions-split">
           <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
           <div class="modal-actions-right">
-            <button type="submit" class="btn btn-primary" data-send-wa="false">Save Partner</button>
+            <button type="submit" class="btn btn-primary" data-send-wa="false">Save &amp; Assign</button>
             <button type="submit" class="btn btn-whatsapp" id="saveAndWaBtn">Save &amp; WhatsApp</button>
           </div>
         </div>
@@ -5448,7 +6050,7 @@ document.addEventListener('DOMContentLoaded', () => {
       openWaAfterSave = true;
     };
 
-    document.getElementById('addPartnerForm').onsubmit = (e) => {
+    document.getElementById('addPartnerForm').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const name = fd.get('name').toString().trim();
@@ -5457,75 +6059,30 @@ document.addEventListener('DOMContentLoaded', () => {
       const specialty = fd.get('specialty').toString().trim();
       const city = fd.get('city').toString().trim();
       const phone = fd.get('phone').toString().trim();
-      const initials = name.replace(/^Dr\.\s*/i, '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'PR';
+      const assigned_user_id = fd.get('assigned_user_id') ? Number(fd.get('assigned_user_id')) : null;
 
-      const cleanPhone = phone.replace(/[^0-9]/g, '');
-      const existingPartner = state.partners.find(p => {
-        const sameName = p.name.trim().toLowerCase() === name.toLowerCase();
-        const pDigits = (p.phone || '').replace(/[^0-9]/g, '');
-        const samePhone = cleanPhone.length >= 7 && pDigits === cleanPhone;
-        const sameEmail = email && (p.email || '').trim().toLowerCase() === email.toLowerCase();
-        return sameName || samePhone || sameEmail;
-      });
-
-      if (existingPartner) {
-        existingPartner.name = name;
-        if (email) existingPartner.email = email;
-        existingPartner.type = type;
-        existingPartner.specialty = specialty;
-        existingPartner.city = city;
-        existingPartner.phone = phone;
-        existingPartner.initials = initials;
-        persistState();
-        syncDashboardCounts();
-        renderDashboardFollowups();
+      try {
+        const out = await fetchJson('/api/crm/leads', {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            email,
+            type,
+            specialty,
+            city,
+            phone,
+            assigned_user_id,
+            status: 'New Lead',
+            followup: 'Today, 5:00 PM',
+            leadSource: 'Manual Entry'
+          })
+        });
+        await loadScopedLeadsFromServer();
         closeModal();
-        showToast(`Updated existing partner "${name}" (duplicate prevented)`);
-        if (state.currentView !== 'dashboard') switchView(state.currentView);
+        showToast(out.message || `Added ${name}!`);
         if (openWaAfterSave) openDirectWhatsAppModal(name, phone);
-        return;
-      }
-
-      state.partners.unshift(normalizePartner({
-        id: Date.now(),
-        initials,
-        color: type === 'Doctors' ? 'avatar-blue' : type === 'Clinics' ? 'avatar-green' : 'avatar-purple',
-        name,
-        email,
-        type,
-        specialty,
-        city,
-        phone,
-        status: 'New Lead',
-        badge: 'badge-newlead',
-        followup: 'Today, 5:00 PM',
-        leadSource: 'Manual Entry',
-        createdDate: todayISO()
-      }, 0));
-
-      persistState();
-      syncDashboardCounts();
-
-      state.counts.total++;
-      if (type === 'Doctors') state.counts.doctors++;
-      if (type === 'Clinics') state.counts.clinics++;
-      if (type === 'Hospitals') state.counts.hospitals++;
-
-      document.getElementById('kpiTotalPartners').textContent = state.counts.total.toLocaleString();
-      document.getElementById('kpiDoctors').textContent = state.counts.doctors.toLocaleString();
-      document.getElementById('kpiClinics').textContent = state.counts.clinics.toLocaleString();
-      document.getElementById('kpiHospitals').textContent = state.counts.hospitals.toLocaleString();
-
-      state.pagination.partnersPage = 1;
-      state.pagination.followupsPage = 1;
-      state.pagination.dashFollowupsPage = 1;
-      renderDashboardFollowups();
-      closeModal();
-      showToast(`Added ${name} to ${type}!`);
-      if (state.currentView !== 'dashboard') switchView(state.currentView);
-
-      if (openWaAfterSave) {
-        openDirectWhatsAppModal(name, phone);
+      } catch (err) {
+        showToast(err.message || 'Could not save lead.');
       }
     };
   }
@@ -5680,10 +6237,10 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="form-group">
           <label>Target Partner Segment *</label>
           <select name="segment">
-            <option value="Doctors" ${prefillSegment === 'Doctors' ? 'selected' : ''}>Doctors (876 recipients)</option>
-            <option value="Clinics" ${prefillSegment === 'Clinics' ? 'selected' : ''}>Clinics (258 recipients)</option>
-            <option value="Hospitals" ${prefillSegment === 'Hospitals' ? 'selected' : ''}>Hospitals (114 recipients)</option>
-            <option value="All Partners" ${prefillSegment === 'All Partners' ? 'selected' : ''}>All Partners (1,248 recipients)</option>
+            <option value="Doctors" ${prefillSegment === 'Doctors' ? 'selected' : ''}>Doctors (${state.counts.doctors.toLocaleString()} recipients)</option>
+            <option value="Clinics" ${prefillSegment === 'Clinics' ? 'selected' : ''}>Clinics (${state.counts.clinics.toLocaleString()} recipients)</option>
+            <option value="Hospitals" ${prefillSegment === 'Hospitals' ? 'selected' : ''}>Hospitals (${state.counts.hospitals.toLocaleString()} recipients)</option>
+            <option value="All Partners" ${prefillSegment === 'All Partners' ? 'selected' : ''}>All Partners (${state.counts.total.toLocaleString()} recipients)</option>
           </select>
         </div>
         <div class="form-group">
@@ -5704,38 +6261,25 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('closeModalBtn').onclick = closeModal;
     document.getElementById('cancelModalBtn').onclick = closeModal;
 
-    document.getElementById('waCampaignForm').onsubmit = (e) => {
+    document.getElementById('waCampaignForm').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const title = fd.get('title').toString().trim();
       const segment = fd.get('segment').toString();
-      const sent = segment === 'Doctors' ? 876 : segment === 'Clinics' ? 258 : segment === 'Hospitals' ? 114 : 1248;
-      const delivered = Math.round(sent * 0.92);
-      const read = Math.round(delivered * 0.78);
-      const replied = Math.round(read * 0.18);
+      const template = fd.get('template')?.toString() || '';
 
-      state.campaigns.unshift({
-        title,
-        segment,
-        date: 'Nov 3, 2026',
-        status: 'Completed',
-        sent,
-        delivered,
-        read,
-        replied
-      });
-
-      persistState();
-
-      state.pagination.campaignsPage = 1;
-      state.pagination.dashCampaignsPage = 1;
-      renderDashboardCampaigns();
-      closeModal();
-      showToast(`WhatsApp Campaign "${title}" launched to ${sent} partners!`);
-      if (state.currentView === 'campaigns') {
-        renderCampaignsView('All');
-      } else if (state.currentView === 'reports') {
-        renderReportsView();
+      try {
+        const out = await fetchJson('/api/crm/campaigns', {
+          method: 'POST',
+          body: JSON.stringify({ title, segment, template })
+        });
+        state.pagination.campaignsPage = 1;
+        state.pagination.dashCampaignsPage = 1;
+        await loadScopedLeadsFromServer();
+        closeModal();
+        showToast(out.message || `WhatsApp Campaign "${title}" launched!`);
+      } catch (err) {
+        showToast(err.message || 'Could not launch campaign.');
       }
     };
   }
@@ -5898,6 +6442,8 @@ document.addEventListener('DOMContentLoaded', () => {
         switchView('campaigns');
       } else if (h === '#campaign-reports' || h === '#reports') {
         switchView('reports');
+      } else if (h === '#automation') {
+        switchView('automation');
       } else if (h === '#leads') {
         switchView('leads');
       } else if (h === '#leads-upload') {
