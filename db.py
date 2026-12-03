@@ -591,26 +591,7 @@ def init_db(db_path: str | None = None) -> None:
                     if col_name not in existing_cols:
                         conn.execute(f"ALTER TABLE waba_settings ADD COLUMN {col_name} {col_type}")
 
-                # Populate initial CRM leads from defaults if crm_leads is empty
-                cnt_row = conn.execute("SELECT COUNT(*) AS c FROM crm_leads").fetchone()
-                if cnt_row and cnt_row["c"] == 0:
-                    sample_leads = [
-                        ('sheetha', 'Doctors', 'Siddha', 'Kacharcode', '+91 98470 55112', 'New Lead', 'badge-newlead', 'Today, 5:00 PM'),
-                        ('Dr. Remya Prabha', 'Doctors', 'Ayurveda', 'Trivandrum', '+91 98470 11223', 'Interested', 'badge-interested', 'Today, 11:00 AM'),
-                        ('Sanjeevani Ayurveda Clinic', 'Clinics', 'Panchakarma & Kayachikitsa', 'Kochi', '+91 98461 44550', 'Contacted', 'badge-contacted', 'Today, 3:00 PM'),
-                        ('Wellness Hospital', 'Hospitals', 'Multi-Specialty AYUSH', 'Kozhikode', '+91 94472 88991', 'Meeting', 'badge-meeting', 'Tomorrow, 10:00 AM'),
-                        ('Dr. Suresh Kumar', 'Doctors', 'Homeopathy', 'Kollam', '+91 94460 77321', 'New Lead', 'badge-newlead', 'Nov 5, 2:00 PM'),
-                        ('Dr. Anjali Menon', 'Doctors', 'Siddha Medicine', 'Thrissur', '+91 98951 66210', 'Onboarded', 'badge-completed', 'Completed'),
-                    ]
-                    for name, l_type, specialty, city, phone, st, badge, fu in sample_leads:
-                        conn.execute(
-                            """
-                            INSERT OR IGNORE INTO crm_leads (name, type, specialty, city, phone, status, badge, followup, created_at, updated_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            """,
-                            (name, l_type, specialty, city, phone, st, badge, fu, now5, now5)
-                        )
-
+                # Start fresh with 0 dummy leads by default
                 conn.execute(
                     "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                     ("005_webhook_processing_and_events", now5),
@@ -690,26 +671,37 @@ def init_db(db_path: str | None = None) -> None:
                     """
                 )
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_crm_campaigns_owner ON crm_campaigns(owner_user_id)")
-                cnt_c = conn.execute("SELECT COUNT(*) AS c FROM crm_campaigns").fetchone()
-                if cnt_c and cnt_c["c"] == 0:
-                    # Historical admin-level campaigns (owner_user_id = NULL -> visible ONLY to Admin/Super Admin, NEVER to new sales people)
-                    admin_seed_campaigns = [
-                        ("Doctor Onboarding Invitation", "Doctors", "Oct 28, 2026", "Completed", 2450, 2210, 1735, 318),
-                        ("Clinic Partnership Outreach", "Clinics", "Oct 20, 2026", "Completed", 1280, 1138, 876, 142),
-                        ("Hospital Collaboration Drive", "Hospitals", "Oct 15, 2026", "Completed", 620, 588, 436, 76),
-                        ("Kerala Ayurveda Summit Invite", "Doctors", "Oct 10, 2026", "Completed", 1890, 1740, 1320, 245),
-                    ]
-                    for title, seg, dt_lbl, st, snt, dlv, rd, rep in admin_seed_campaigns:
-                        conn.execute(
-                            """
-                            INSERT INTO crm_campaigns (owner_user_id, owner_name, title, segment, date_label, status, sent, delivered, read_count, replied, created_at)
-                            VALUES (NULL, 'Admin', ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            """,
-                            (title, seg, dt_lbl, st, snt, dlv, rd, rep, now7),
-                        )
                 conn.execute(
                     "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                     ("007_per_user_campaigns", now7),
+                )
+
+        # Migration 008: WhatsApp Website Enquiries Fields & Indexing
+        m008 = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = '008_whatsapp_enquiries_fields'"
+        ).fetchone()
+        if not m008:
+            now8 = utc_now_iso()
+            with conn:
+                cur = conn.cursor()
+                cur.execute("PRAGMA table_info(waba_inbound_messages)")
+                existing_inb_cols = {row[1] for row in cur.fetchall()}
+                for col_name, col_type in [
+                    ("source", "TEXT DEFAULT 'WhatsApp Business'"),
+                    ("partner_type", "TEXT DEFAULT 'Doctors'"),
+                    ("email", "TEXT DEFAULT ''"),
+                    ("enquiry_status", "TEXT DEFAULT 'New'"),
+                    ("assigned_user_id", "INTEGER"),
+                    ("assigned_to_name", "TEXT DEFAULT ''"),
+                    ("whatsapp_number", "TEXT DEFAULT ''"),
+                ]:
+                    if col_name not in existing_inb_cols:
+                        conn.execute(f"ALTER TABLE waba_inbound_messages ADD COLUMN {col_name} {col_type}")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_waba_inbound_created ON waba_inbound_messages(created_at DESC)")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_waba_inbound_status ON waba_inbound_messages(enquiry_status)")
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    ("008_whatsapp_enquiries_fields", now8),
                 )
 
         # Seed default WABA message templates if waba_templates is empty
@@ -1019,29 +1011,45 @@ def process_inbound_whatsapp_message(
     sender_name: str,
     message_type: str,
     message_body: str,
+    source: str = "WhatsApp Business",
+    partner_type: str = "",
+    email: str = "",
+    whatsapp_number: str = "",
 ) -> dict:
     """
-    Process inbound WhatsApp message from doctor / lead:
-    1. Match sender phone to existing CRM lead.
-    2. Auto-promote lead status (e.g. New Lead/Contacted -> Interested; Demo/Meeting inquiries -> Meeting).
-    3. Auto-create prospective lead if sender is new.
-    4. Store message in waba_inbound_messages and update telemetry counters.
+    Process inbound WhatsApp message / website WhatsApp enquiry:
+    1. Match sender phone to existing CRM lead (or auto-create prospective lead).
+    2. Auto-detect partner category (Doctors / Clinics / Hospitals) when not explicitly given.
+    3. Auto-promote lead status based on enquiry intent.
+    4. Save enquiry in waba_inbound_messages so it automatically appears in the WhatsApp Enquiries table.
     """
     now = utc_now_iso()
     matched = find_lead_by_phone(conn, sender_phone)
     lead_id = None
     lead_name = ""
     status_updated_to = ""
+    assigned_user_id = None
+    assigned_to_name = ""
 
     body_lower = (message_body or "").lower()
+    inferred_type = (partner_type or "").strip()
+    if inferred_type not in ("Doctors", "Clinics", "Hospitals"):
+        if "hospital" in body_lower or "ipd" in body_lower:
+            inferred_type = "Hospitals"
+        elif "clinic" in body_lower or "panchakarma" in body_lower:
+            inferred_type = "Clinics"
+        else:
+            inferred_type = "Doctors"
 
     if matched:
         lead_id = matched["id"]
         lead_name = matched["name"]
+        inferred_type = matched["type"] or inferred_type
+        assigned_user_id = matched["assigned_user_id"] if "assigned_user_id" in matched.keys() else None
+        assigned_to_name = (matched["assigned_to"] or "") if "assigned_to" in matched.keys() else ""
         curr_status = matched["status"]
         new_status = curr_status
 
-        # If lead was New Lead or Contacted, receiving an inbound reply demonstrates high interest
         if curr_status in ("New Lead", "Contacted"):
             new_status = "Interested"
         if any(w in body_lower for w in ("demo", "meeting", "call", "schedule", "appointment", "walkthrough")):
@@ -1052,7 +1060,7 @@ def process_inbound_whatsapp_message(
         status_updated_to = new_status
         badge = "badge-meeting" if new_status == "Meeting" else "badge-interested" if new_status == "Interested" else matched["badge"]
 
-        note_entry = f"[{now[:16].replace('T', ' ')}] WhatsApp reply: \"{message_body}\""
+        note_entry = f"[{now[:16].replace('T', ' ')}] {source} enquiry: \"{message_body}\""
         existing_notes = (matched["notes"] or "").strip()
         updated_notes = (existing_notes + "\n" + note_entry).strip() if existing_notes else note_entry
 
@@ -1065,30 +1073,103 @@ def process_inbound_whatsapp_message(
             (new_status, badge, updated_notes, now, now, lead_id),
         )
     else:
-        # Create prospective lead record from incoming WhatsApp message
         lead_name = sender_name.strip() or f"WhatsApp Lead (+{clean_phone_number(sender_phone)})"
-        new_status = "Interested" if any(w in body_lower for w in ("yes", "demo", "join", "hi", "hello")) else "New Lead"
+        new_status = "Interested" if any(w in body_lower for w in ("yes", "demo", "join", "hi", "hello", "enquir", "inquir")) else "New Lead"
         badge = "badge-interested" if new_status == "Interested" else "badge-newlead"
         status_updated_to = new_status
         cur = conn.execute(
             """
             INSERT INTO crm_leads
-                (name, type, specialty, city, phone, status, badge, lead_source, followup, notes, last_message_at, created_at, updated_at)
-            VALUES (?, 'Doctors', 'Ayurveda / AYUSH', 'Kerala / Inbound', ?, ?, ?, 'WhatsApp Inbound', 'Review Reply', ?, ?, ?, ?)
+                (name, email, type, specialty, city, phone, status, badge, lead_source, followup, notes, last_message_at, created_date, created_at, updated_at)
+            VALUES (?, ?, ?, 'Ayurveda / AYUSH', 'Website / WhatsApp', ?, ?, ?, ?, 'Review Enquiry', ?, ?, ?, ?, ?)
             """,
-            (lead_name, sender_phone, new_status, badge, f"Initial message: {message_body}", now, now, now),
+            (lead_name, (email or "").strip(), inferred_type, sender_phone, new_status, badge, source, f"Initial enquiry: {message_body}", now, now[:10], now, now),
         )
         lead_id = cur.lastrowid
 
-    # Insert inbound record
-    conn.execute(
-        """
-        INSERT OR IGNORE INTO waba_inbound_messages
-            (wamid, sender_phone, sender_name, message_type, message_body, matched_lead_id, matched_lead_name, lead_status_updated_to, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (wamid, sender_phone, sender_name, message_type, message_body, lead_id, lead_name, status_updated_to, now),
-    )
+    # Deduplicate: if an enquiry already exists for the same phone (last 10 digits) or same (name + email), update it instead of creating a duplicate row
+    clean_p = clean_phone_number(sender_phone)
+    phone_suffix = clean_p[-10:] if len(clean_p) >= 10 else clean_p
+    existing_enq = None
+    if phone_suffix:
+        existing_enq = conn.execute(
+            """
+            SELECT id FROM waba_inbound_messages
+            WHERE replace(replace(replace(replace(replace(COALESCE(sender_phone, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') LIKE ?
+            ORDER BY id DESC LIMIT 1
+            """,
+            (f"%{phone_suffix}",),
+        ).fetchone()
+    if not existing_enq and (sender_name or "").strip() and (email or "").strip():
+        existing_enq = conn.execute(
+            """
+            SELECT id FROM waba_inbound_messages
+            WHERE lower(trim(COALESCE(sender_name, ''))) = lower(trim(?))
+              AND lower(trim(COALESCE(email, ''))) = lower(trim(?))
+            ORDER BY id DESC LIMIT 1
+            """,
+            (sender_name, email),
+        ).fetchone()
+
+    if existing_enq:
+        enquiry_id = existing_enq["id"]
+        conn.execute(
+            """
+            UPDATE waba_inbound_messages
+            SET sender_phone = ?, sender_name = ?, message_type = ?, message_body = ?,
+                matched_lead_id = ?, matched_lead_name = ?, lead_status_updated_to = ?,
+                source = ?, partner_type = ?, email = COALESCE(NULLIF(?, ''), email),
+                assigned_user_id = COALESCE(?, assigned_user_id),
+                assigned_to_name = COALESCE(NULLIF(?, ''), assigned_to_name),
+                whatsapp_number = COALESCE(NULLIF(?, ''), whatsapp_number),
+                created_at = ?
+            WHERE id = ?
+            """,
+            (
+                sender_phone,
+                sender_name or lead_name,
+                message_type or "text",
+                message_body or "",
+                lead_id,
+                lead_name,
+                status_updated_to,
+                source or "WhatsApp Business",
+                inferred_type,
+                (email or "").strip(),
+                assigned_user_id,
+                assigned_to_name,
+                (whatsapp_number or "").strip(),
+                now,
+                enquiry_id,
+            ),
+        )
+    else:
+        cur_enq = conn.execute(
+            """
+            INSERT OR IGNORE INTO waba_inbound_messages
+                (wamid, sender_phone, sender_name, message_type, message_body, matched_lead_id, matched_lead_name,
+                 lead_status_updated_to, source, partner_type, email, enquiry_status, assigned_user_id, assigned_to_name, whatsapp_number, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', ?, ?, ?, ?)
+            """,
+            (
+                wamid,
+                sender_phone,
+                sender_name or lead_name,
+                message_type or "text",
+                message_body or "",
+                lead_id,
+                lead_name,
+                status_updated_to,
+                source or "WhatsApp Business",
+                inferred_type,
+                (email or "").strip(),
+                assigned_user_id,
+                assigned_to_name,
+                (whatsapp_number or "").strip(),
+                now,
+            ),
+        )
+        enquiry_id = cur_enq.lastrowid
 
     # Update telemetry in waba_settings
     conn.execute(
@@ -1106,8 +1187,10 @@ def process_inbound_whatsapp_message(
     )
 
     return {
+        "enquiry_id": enquiry_id,
         "matched_lead_id": lead_id,
         "matched_lead_name": lead_name,
+        "partner_type": inferred_type,
         "status_updated_to": status_updated_to,
     }
 

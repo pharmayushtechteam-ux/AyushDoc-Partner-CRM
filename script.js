@@ -1,45 +1,58 @@
 document.addEventListener('DOMContentLoaded', () => {
   // ---- INITIAL DEFAULT DATA ----
-  const defaultPartners = [
-    { id: 100, initials: 'S', color: 'avatar-blue', name: 'sheetha', type: 'Doctors', specialty: 'Siddha', city: 'Kacharcode', phone: '+91 98470 55112', status: 'New Lead', badge: 'badge-newlead', followup: 'Today, 5:00 PM' },
-    { id: 1, initials: 'RP', color: 'avatar-blue', name: 'Dr. Remya Prabha', type: 'Doctors', specialty: 'Ayurveda', city: 'Trivandrum', phone: '+91 98470 11223', status: 'Interested', badge: 'badge-interested', followup: 'Today, 11:00 AM' },
-    { id: 2, initials: 'SC', color: 'avatar-green', name: 'Sanjeevani Ayurveda Clinic', type: 'Clinics', specialty: 'Panchakarma & Kayachikitsa', city: 'Kochi', phone: '+91 98461 44550', status: 'Contacted', badge: 'badge-contacted', followup: 'Today, 3:00 PM' },
-    { id: 3, initials: 'WH', color: 'avatar-purple', name: 'Wellness Hospital', type: 'Hospitals', specialty: 'Multi-Specialty AYUSH', city: 'Kozhikode', phone: '+91 94472 88991', status: 'Meeting', badge: 'badge-meeting', followup: 'Tomorrow, 10:00 AM' },
-    { id: 4, initials: 'DS', color: 'avatar-orange', name: 'Dr. Suresh Kumar', type: 'Doctors', specialty: 'Homeopathy', city: 'Kollam', phone: '+91 94460 77321', status: 'New Lead', badge: 'badge-newlead', followup: 'Nov 5, 2:00 PM' },
-    { id: 5, initials: 'AM', color: 'avatar-blue', name: 'Dr. Anjali Menon', type: 'Doctors', specialty: 'Siddha Medicine', city: 'Thrissur', phone: '+91 98951 66210', status: 'Onboarded', badge: 'badge-completed', followup: 'Completed' },
-    { id: 6, initials: 'KV', color: 'avatar-green', name: 'Kottakkal Vaidya Clinic', type: 'Clinics', specialty: 'Ayurveda Therapy', city: 'Malappuram', phone: '+91 97450 22334', status: 'Interested', badge: 'badge-interested', followup: 'Nov 6, 11:30 AM' },
-    { id: 7, initials: 'AH', color: 'avatar-purple', name: 'Arya Holistic Hospital', type: 'Hospitals', specialty: 'Ayurveda & Naturopathy', city: 'Palakkad', phone: '+91 94952 99110', status: 'Onboarded', badge: 'badge-completed', followup: 'Completed' },
-    { id: 8, initials: 'VN', color: 'avatar-orange', name: 'Dr. Vivek Nair', type: 'Doctors', specialty: 'Yoga & Naturopathy', city: 'Kottayam', phone: '+91 96331 55442', status: 'Contacted', badge: 'badge-contacted', followup: 'Nov 7, 4:00 PM' },
-    { id: 9, initials: 'MK', color: 'avatar-blue', name: 'Dr. Meera Krishnan', type: 'Doctors', specialty: 'Ayurveda Prasuti', city: 'Alappuzha', phone: '+91 98472 33901', status: 'Interested', badge: 'badge-interested', followup: 'Nov 8, 10:30 AM' },
-    { id: 10, initials: 'PC', color: 'avatar-green', name: 'Prana Siddha & Varma Clinic', type: 'Clinics', specialty: 'Siddha & Varma', city: 'Kannur', phone: '+91 94478 12098', status: 'New Lead', badge: 'badge-newlead', followup: 'Nov 8, 2:15 PM' },
-    { id: 11, initials: 'MH', color: 'avatar-purple', name: 'Malabar Ayur Hospital', type: 'Hospitals', specialty: 'Panchakarma Hospital', city: 'Wayanad', phone: '+91 99460 77812', status: 'Meeting', badge: 'badge-meeting', followup: 'Nov 9, 11:00 AM' },
-    { id: 12, initials: 'RG', color: 'avatar-orange', name: 'Dr. Rajesh Gopinath', type: 'Doctors', specialty: 'Homeopathy', city: 'Pathanamthitta', phone: '+91 94465 89012', status: 'Onboarded', badge: 'badge-completed', followup: 'Completed' },
-    { id: 13, initials: 'NC', color: 'avatar-green', name: 'Nirmala Unani Care Clinic', type: 'Clinics', specialty: 'Unani Medicine', city: 'Kasaragod', phone: '+91 97461 45090', status: 'Contacted', badge: 'badge-contacted', followup: 'Nov 10, 3:30 PM' },
-    { id: 14, initials: 'TH', color: 'avatar-purple', name: 'Trivandrum Heritage Hospital', type: 'Hospitals', specialty: 'Integrated AYUSH', city: 'Trivandrum', phone: '+91 98471 60900', status: 'Interested', badge: 'badge-interested', followup: 'Nov 11, 12:00 PM' },
-    { id: 15, initials: 'LP', color: 'avatar-blue', name: 'Dr. Lakshmi Pillai', type: 'Doctors', specialty: 'Ayurveda Kayachikitsa', city: 'Kochi', phone: '+91 98950 11447', status: 'Meeting', badge: 'badge-meeting', followup: 'Nov 12, 9:30 AM' }
-  ];
+  const defaultPartners = [];
+  const defaultCampaigns = [];
+  const defaultTeam = [];
 
-  const defaultCampaigns = [
-    { title: 'Doctor Onboarding Invitation', segment: 'Doctors', date: 'Oct 28, 2026', status: 'Completed', sent: 2450, delivered: 2210, read: 1735, replied: 318 },
-    { title: 'Clinic Partnership Outreach', segment: 'Clinics', date: 'Oct 20, 2026', status: 'Completed', sent: 1280, delivered: 1138, read: 876, replied: 142 },
-    { title: 'Hospital Collaboration Drive', segment: 'Hospitals', date: 'Oct 15, 2026', status: 'Completed', sent: 620, delivered: 588, read: 436, replied: 76 },
-    { title: 'Kerala Ayurveda Summit Invite', segment: 'Doctors', date: 'Oct 10, 2026', status: 'Completed', sent: 1890, delivered: 1740, read: 1320, replied: 245 },
-    { title: 'Digital Prescription Webinar', segment: 'Doctors', date: 'Oct 02, 2026', status: 'Completed', sent: 1540, delivered: 1420, read: 1105, replied: 198 },
-    { title: 'Panchakarma Center Tie-up Drive', segment: 'Clinics', date: 'Sep 25, 2026', status: 'Completed', sent: 840, delivered: 790, read: 612, replied: 94 },
-    { title: 'Insurance & Tele-Ayush Integration', segment: 'Hospitals', date: 'Sep 18, 2026', status: 'Completed', sent: 480, delivered: 452, read: 360, replied: 61 },
-    { title: 'Homeopathy Practitioners Meet', segment: 'Doctors', date: 'Sep 11, 2026', status: 'Completed', sent: 1120, delivered: 1045, read: 810, replied: 134 }
-  ];
+  function buildFollowupScheduleBtn(followup, partnerId, isCompact = false) {
+    const f = String(followup || '').trim();
+    const lower = f.toLowerCase();
+    let variant = 'fu-pill-scheduled';
+    let svgIcon = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2.5"/>
+        <line x1="16" y1="2" x2="16" y2="6"/>
+        <line x1="8" y1="2" x2="8" y2="6"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>`;
+    if (lower === 'completed') {
+      variant = 'fu-pill-done';
+      svgIcon = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6L9 17l-5-5"/>
+        </svg>`;
+    } else if (lower.startsWith('today') || lower.startsWith('tomorrow')) {
+      variant = 'fu-pill-urgent';
+      svgIcon = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
+        </svg>`;
+    }
 
-  const defaultTeam = [
-    { initials: 'AD', color: 'avatar-blue', name: 'Admin (You)', role: 'Super Admin', email: 'admin@ayushdoc.in', region: 'All Kerala & India', active: 'Online' },
-    { initials: 'RK', color: 'avatar-green', name: 'Rahul Krishnan', role: 'Onboarding Lead', email: 'rahul@ayushdoc.in', region: 'Central Zone (Kochi / Thrissur)', active: 'Online' },
-    { initials: 'SN', color: 'avatar-purple', name: 'Sneha Nair', role: 'Senior Tele-caller', email: 'sneha@ayushdoc.in', region: 'South Zone (Trivandrum / Kollam)', active: 'In a Call' },
-    { initials: 'AM', color: 'avatar-orange', name: 'Arjun Menon', role: 'Field Partnership Exec', email: 'arjun@ayushdoc.in', region: 'North Zone (Kozhikode / Kannur)', active: 'Online' },
-    { initials: 'DV', color: 'avatar-blue', name: 'Divya Varma', role: 'WhatsApp Campaign Specialist', email: 'divya@ayushdoc.in', region: 'Kochi HQ', active: 'Online' },
-    { initials: 'KP', color: 'avatar-green', name: 'Kiran Panicker', role: 'Hospital Relations Manager', email: 'kiran@ayushdoc.in', region: 'Kottayam / Alappuzha', active: 'Online' },
-    { initials: 'NR', color: 'avatar-purple', name: 'Neha Raj', role: 'Tele-calling Executive', email: 'neha@ayushdoc.in', region: 'Malappuram / Palakkad', active: 'In a Call' },
-    { initials: 'VS', color: 'avatar-orange', name: 'Vishnu S', role: 'Support & Verification Exec', email: 'vishnu@ayushdoc.in', region: 'Trivandrum', active: 'Online' }
-  ];
+    let labelHtml = `<span class="fu-pill-date">${escHtml(f || 'Set Date')}</span>`;
+    if (f.includes(',')) {
+      const [datePart, ...rest] = f.split(',');
+      const timePart = rest.join(',').trim();
+      if (datePart && timePart) {
+        labelHtml = `<span class="fu-pill-date">${escHtml(datePart.trim())}</span><span class="fu-pill-sep">•</span><span class="fu-pill-time">${escHtml(timePart)}</span>`;
+      }
+    }
+
+    return `
+      <button type="button" class="fu-schedule-pill ${variant} ${isCompact ? 'fu-pill-compact' : ''}" data-edit-followup="${partnerId}" title="Click to reschedule follow-up">
+        <span class="fu-pill-left">
+          <span class="fu-pill-icon">${svgIcon}</span>
+          <span class="fu-pill-text">${labelHtml}</span>
+        </span>
+        <span class="fu-pill-caret" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </span>
+      </button>
+    `;
+  }
 
   // ---- LEAD STATUS & SETTLEMENT HELPERS ----
   const LEAD_STATUSES = ['New Lead', 'Contacted', 'Interested', 'Meeting', 'Onboarded', 'Lost'];
@@ -204,6 +217,17 @@ document.addEventListener('DOMContentLoaded', () => {
     salespeople: [],
     leadsLoaded: false,
     uploadAssignUserId: '',
+    whatsappEnquiries: [],
+    whatsappEnquiryMeta: {
+      whatsapp_number: '+91 98470 99880',
+      ingest_endpoint: '',
+      webhook_endpoint: '',
+      embed_script_url: '',
+      embed_snippet: '',
+      counts: { total: 0, new: 0, contacted: 0, converted: 0, closed: 0 }
+    },
+    whatsappEnquiryFilter: 'All',
+    whatsappEnquirySearch: '',
     counts: {
       total: 0,
       doctors: 0,
@@ -213,6 +237,8 @@ document.addEventListener('DOMContentLoaded', () => {
     pagination: {
       dashFollowupsPage: 1,
       dashFollowupsSize: 4,
+      enquiriesPage: 1,
+      enquiriesPageSize: 10,
       dashCampaignsPage: 1,
       dashCampaignsSize: 3,
       partnersPage: 1,
@@ -247,6 +273,9 @@ document.addEventListener('DOMContentLoaded', () => {
       status: 'All',
       search: ''
     },
+    followupsFilter: {
+      tab: 'Scheduled'
+    },
     reportFilter: {
       status: 'All',
       category: 'All',
@@ -275,10 +304,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // Leads & campaigns persist authoritatively in SQLite per user
   }
 
+  let pendingLeadSyncCount = 0;
+
   async function syncPartnerToServer(partner, extraPayload = {}) {
     if (!partner || !partner.id) return;
+    const existingIdx = state.partners.findIndex(x => Number(x.id) === Number(partner.id));
+    if (existingIdx >= 0) {
+      state.partners[existingIdx] = partner;
+    }
+    pendingLeadSyncCount += 1;
     try {
-      await fetchJson(`/api/crm/leads/${partner.id}`, {
+      const res = await fetchJson(`/api/crm/leads/${partner.id}`, {
         method: 'PUT',
         body: JSON.stringify({
           name: partner.name,
@@ -295,8 +331,16 @@ document.addEventListener('DOMContentLoaded', () => {
           ...extraPayload
         })
       });
+      if (res && res.lead) {
+        const idxNow = state.partners.findIndex(x => Number(x.id) === Number(partner.id));
+        if (idxNow >= 0) {
+          state.partners[idxNow] = normalizePartner(res.lead, idxNow);
+        }
+      }
     } catch (err) {
       console.warn('Could not sync lead to server:', err.message);
+    } finally {
+      pendingLeadSyncCount = Math.max(0, pendingLeadSyncCount - 1);
     }
   }
 
@@ -350,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function canAccessView(viewKey, { allowOwnProfile = false } = {}) {
-    if (!viewKey || viewKey === 'login' || viewKey === 'signout') return true;
+    if (!viewKey || viewKey === 'signout') return true;
     const auth = getAuthPermissionsSnapshot();
     if (!auth.authenticated || !auth.user) return true;
     if (auth.user.role_slug === 'super_admin') return true;
@@ -375,7 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const v of VIEW_FALLBACK_ORDER) {
       if (canAccessView(v)) return v;
     }
-    return 'login';
+    return 'dashboard';
   }
 
   function syncSidebarPermissions() {
@@ -384,7 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('.sidebar-nav [data-view]').forEach(el => {
       const v = el.getAttribute('data-view');
-      if (!v || v === 'login' || v === 'signout') {
+      if (!v || v === 'signout') {
         el.style.display = '';
         return;
       }
@@ -401,6 +445,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const canAnyPartner = !enforce || canAccessView('partners-all') || canDoctors || canClinics || canHospitals;
       partnersGroup.style.display = canAnyPartner ? '' : 'none';
     }
+
+    // Hide any sidebar section whose items are all hidden by RBAC permissions,
+    // and ensure the first visible section has no top divider.
+    let markedFirstVisible = false;
+    document.querySelectorAll('.sidebar-nav .nav-section').forEach(section => {
+      const itemsWrap = section.querySelector('.nav-section-items');
+      const directChildren = itemsWrap ? Array.from(itemsWrap.children) : [];
+      const hasVisibleItem = directChildren.some(child => child.style.display !== 'none');
+      section.style.display = hasVisibleItem ? '' : 'none';
+      section.classList.remove('nav-section-first');
+      if (hasVisibleItem && !markedFirstVisible) {
+        section.classList.add('nav-section-first');
+        markedFirstVisible = true;
+      }
+    });
 
     // Hide WABA "Manage Integration" button if user lacks Settings access
     const manageWabaBtn = document.getElementById('manageWabaBtn');
@@ -431,13 +490,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadScopedLeadsFromServer(silent = false) {
+    if (silent && pendingLeadSyncCount > 0) return;
     try {
       const res = await fetchJson('/api/crm/leads');
+      if (silent && pendingLeadSyncCount > 0) return;
       state.isAdmin = Boolean(res.is_admin);
       state.currentUser = res.current_user || null;
       state.salespeople = Array.isArray(res.salespeople) ? res.salespeople : [];
       state.uploadHistory = Array.isArray(res.upload_history) ? res.upload_history : [];
+      const prevCampSig = (state.campaigns || []).map(c => `${c.id}:${c.sent}:${c.delivered}:${c.read}:${c.replied}`).join('|');
       state.campaigns = Array.isArray(res.campaigns) ? res.campaigns : [];
+      const nextCampSig = state.campaigns.map(c => `${c.id}:${c.sent}:${c.delivered}:${c.read}:${c.replied}`).join('|');
+      const campaignsChanged = prevCampSig !== nextCampSig;
       state.partners = (res.leads || []).map((p, i) => normalizePartner(p, i));
       state.leadsLoaded = true;
       if (!state.reportsModeUserSelected) {
@@ -454,7 +518,10 @@ document.addEventListener('DOMContentLoaded', () => {
       syncDashboardCounts();
       renderDashboardFollowups();
       renderDashboardCampaigns();
-      if (!silent) refreshCurrentView();
+      loadWhatsAppEnquiries(true);
+      if (!silent || (campaignsChanged && (state.currentView === 'reports' || state.currentView === 'campaigns'))) {
+        refreshCurrentView();
+      }
     } catch (_) {
       state.partners = [];
       state.campaigns = [];
@@ -878,15 +945,268 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ---- DASHBOARD WHATSAPP CAMPAIGN LIVE AUTO-PLOTTED GRAPH ----
+  const WA_CHART_TYPES = ['bar', 'line', 'area', 'funnel'];
+  const savedCampChartType = localStorage.getItem('ayush_dash_camp_chart_type') || 'bar';
+  state.dashCampaignChartType = WA_CHART_TYPES.includes(savedCampChartType) ? savedCampChartType : 'bar';
+
+  function initDashboardCampaignChartControl() {
+    const sel = document.getElementById('dashCampaignChartType');
+    if (!sel) return;
+    sel.value = state.dashCampaignChartType;
+    sel.addEventListener('change', () => {
+      const next = WA_CHART_TYPES.includes(sel.value) ? sel.value : 'bar';
+      state.dashCampaignChartType = next;
+      localStorage.setItem('ayush_dash_camp_chart_type', next);
+      renderDashboardCampaignChart();
+    });
+  }
+
+  function renderDashboardCampaignChart() {
+    const svg = document.getElementById('dashboardCampaignSvg');
+    const legendEl = document.getElementById('dashboardCampaignLegend');
+    const sel = document.getElementById('dashCampaignChartType');
+    if (!svg) return;
+
+    const chartType = WA_CHART_TYPES.includes(state.dashCampaignChartType) ? state.dashCampaignChartType : 'bar';
+    if (sel && sel.value !== chartType) sel.value = chartType;
+
+    const campaigns = Array.isArray(state.campaigns) ? state.campaigns : [];
+    const seriesDefs = [
+      { key: 'sent', label: 'Sent', color: '#2563eb', gradId: 'waGradSent' },
+      { key: 'delivered', label: 'Delivered', color: '#0d9488', gradId: 'waGradDelivered' },
+      { key: 'read', label: 'Read', color: '#16a34a', gradId: 'waGradRead' },
+      { key: 'replied', label: 'Replied', color: '#f59e0b', gradId: 'waGradReplied' }
+    ];
+
+    const totals = seriesDefs.reduce((acc, s) => {
+      acc[s.key] = campaigns.reduce((sum, c) => sum + (Number(c[s.key]) || 0), 0);
+      return acc;
+    }, {});
+
+    if (legendEl) {
+      legendEl.innerHTML = seriesDefs.map(s => `
+        <span class="wa-dash-legend-item">
+          <span class="wa-dash-legend-dot" style="background:${s.color};"></span>
+          <span>${s.label}</span>
+          <span class="wa-dash-legend-val">${totals[s.key].toLocaleString()}</span>
+        </span>
+      `).join('');
+    }
+
+    const chartLeft = 44;
+    const chartRight = 444;
+    const chartTop = 20;
+    const chartBottom = 148;
+    const chartW = chartRight - chartLeft;
+    const chartH = chartBottom - chartTop;
+
+    // Empty state: show clean baseline axes ready to auto-plot when campaigns arrive
+    if (campaigns.length === 0) {
+      const yRows = [0, 1, 2, 3, 4].map(i => chartTop + Math.round((chartH / 4) * i));
+      svg.innerHTML = `
+        <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+          ${yRows.slice(0, 4).map(y => `<line x1="${chartLeft}" y1="${y}" x2="${chartRight}" y2="${y}" />`).join('')}
+        </g>
+        <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#cbd5e1" stroke-width="1.2" />
+        <line x1="${chartLeft}" y1="${chartTop}" x2="${chartLeft}" y2="${chartBottom + 4}" stroke="#cbd5e1" stroke-width="1.2" />
+        <g fill="#94a3b8" font-size="10.5" font-weight="500" text-anchor="end">
+          <text x="${chartLeft - 6}" y="${chartTop + 4}">100</text>
+          <text x="${chartLeft - 6}" y="${yRows[1] + 4}">75</text>
+          <text x="${chartLeft - 6}" y="${yRows[2] + 4}">50</text>
+          <text x="${chartLeft - 6}" y="${yRows[3] + 4}">25</text>
+          <text x="${chartLeft - 6}" y="${chartBottom + 4}">0</text>
+        </g>
+        <rect x="82" y="54" width="320" height="58" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+        <text x="242" y="78" text-anchor="middle" fill="#15803d" font-size="12" font-weight="700">Live ${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Graph Ready</text>
+        <text x="242" y="97" text-anchor="middle" fill="#475569" font-size="10.5">Graph plots automatically when a WhatsApp campaign arrives</text>
+      `;
+      return;
+    }
+
+    const niceStep = (v) => {
+      if (v <= 4) return 1;
+      if (v <= 8) return 2;
+      if (v <= 20) return 5;
+      if (v <= 40) return 10;
+      if (v <= 100) return 25;
+      if (v <= 200) return 50;
+      if (v <= 400) return 100;
+      return Math.ceil(v / 4 / 50) * 50;
+    };
+
+    const shortLabel = (txt, maxLen = 11) => {
+      const s = String(txt || 'Campaign').trim();
+      return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s;
+    };
+
+    // Mode 4: Aggregated Delivery Funnel Chart
+    if (chartType === 'funnel') {
+      const maxVal = Math.max(1, totals.sent, totals.delivered, totals.read, totals.replied);
+      const step = niceStep(maxVal);
+      const yMax = step * 4;
+      const yTicks = [4, 3, 2, 1, 0].map(i => i * step);
+      const stages = [
+        { label: 'Sent', val: totals.sent, pct: totals.sent ? '100%' : '0%', color: '#2563eb' },
+        { label: 'Delivered', val: totals.delivered, pct: totals.sent ? `${Math.round((totals.delivered / totals.sent) * 100)}%` : '0%', color: '#0d9488' },
+        { label: 'Read', val: totals.read, pct: totals.sent ? `${Math.round((totals.read / totals.sent) * 100)}%` : '0%', color: '#16a34a' },
+        { label: 'Replied', val: totals.replied, pct: totals.sent ? `${Math.round((totals.replied / totals.sent) * 100)}%` : '0%', color: '#f59e0b' }
+      ];
+      const slotW = chartW / stages.length;
+      const barW = Math.min(54, Math.floor(slotW * 0.56));
+
+      svg.innerHTML = `
+        <g stroke="#e9eef5" stroke-width="1">
+          ${yTicks.slice(0, 4).map((_, i) => `<line x1="${chartLeft}" y1="${chartTop + (chartH / 4) * i}" x2="${chartRight}" y2="${chartTop + (chartH / 4) * i}" />`).join('')}
+        </g>
+        <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#cbd5e1" stroke-width="1.2" />
+        <line x1="${chartLeft}" y1="${chartTop}" x2="${chartLeft}" y2="${chartBottom + 4}" stroke="#cbd5e1" stroke-width="1.2" />
+        <g fill="#475569" font-size="10.5" font-weight="500" text-anchor="end">
+          ${yTicks.map((t, i) => `<text x="${chartLeft - 6}" y="${chartTop + (chartH / 4) * i + 4}">${t.toLocaleString()}</text>`).join('')}
+        </g>
+        ${stages.map((st, idx) => {
+          const cx = chartLeft + slotW * idx + slotW / 2;
+          const h = st.val > 0 ? Math.max(6, Math.round((st.val / yMax) * chartH)) : 2;
+          const y = chartBottom - h;
+          return `
+            <g>
+              <rect x="${(cx - barW / 2).toFixed(1)}" y="${y}" width="${barW}" height="${h}" rx="6" fill="${st.color}">
+                <title>${st.label}: ${st.val.toLocaleString()} (${st.pct}) across ${campaigns.length} campaign(s)</title>
+              </rect>
+              <text x="${cx.toFixed(1)}" y="${Math.max(12, y - 5)}" text-anchor="middle" fill="#0f2547" font-size="10.5" font-weight="700">${st.val.toLocaleString()}</text>
+              <text x="${cx.toFixed(1)}" y="${chartBottom + 15}" text-anchor="middle" fill="#334155" font-size="11" font-weight="600">${st.label}</text>
+              <text x="${cx.toFixed(1)}" y="${chartBottom + 28}" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="600">${st.pct}</text>
+            </g>
+          `;
+        }).join('')}
+      `;
+      return;
+    }
+
+    // Modes 1-3: Per-campaign Bar, Line, and Area charts (up to 6 most recent campaigns, oldest -> newest)
+    const plotList = campaigns.slice(0, 6).reverse();
+    const maxMetric = Math.max(
+      1,
+      ...plotList.flatMap(c => [Number(c.sent) || 0, Number(c.delivered) || 0, Number(c.read) || 0, Number(c.replied) || 0])
+    );
+    const step = niceStep(maxMetric);
+    const yMax = step * 4;
+    const yTicks = [4, 3, 2, 1, 0].map(i => i * step);
+    const slotW = chartW / plotList.length;
+    const xCenters = plotList.map((_, i) => chartLeft + slotW * i + slotW / 2);
+
+    const gridAndAxes = `
+      <g stroke="#e9eef5" stroke-width="1">
+        ${yTicks.slice(0, 4).map((_, i) => `<line x1="${chartLeft}" y1="${chartTop + (chartH / 4) * i}" x2="${chartRight}" y2="${chartTop + (chartH / 4) * i}" />`).join('')}
+      </g>
+      <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#cbd5e1" stroke-width="1.2" />
+      <line x1="${chartLeft}" y1="${chartTop}" x2="${chartLeft}" y2="${chartBottom + 4}" stroke="#cbd5e1" stroke-width="1.2" />
+      <g fill="#475569" font-size="10.5" font-weight="500" text-anchor="end">
+        ${yTicks.map((t, i) => `<text x="${chartLeft - 6}" y="${chartTop + (chartH / 4) * i + 4}">${t.toLocaleString()}</text>`).join('')}
+      </g>
+      <g fill="#334155" font-size="10.5" font-weight="600" text-anchor="middle">
+        ${plotList.map((c, i) => `
+          <text x="${xCenters[i].toFixed(1)}" y="${chartBottom + 16}">
+            ${escHtml(shortLabel(c.title, plotList.length > 4 ? 9 : 13))}
+            <title>${escHtml(c.title)} (${escHtml(c.segment)} • ${escHtml(c.date)})</title>
+          </text>
+          <text x="${xCenters[i].toFixed(1)}" y="${chartBottom + 29}" fill="#64748b" font-size="9" font-weight="500">${escHtml(shortLabel(c.date || '', 12))}</text>
+        `).join('')}
+      </g>
+    `;
+
+    if (chartType === 'bar') {
+      const groupW = Math.min(56, slotW * 0.72);
+      const gap = 3;
+      const singleBarW = Math.max(5, (groupW - gap * 3) / 4);
+      const barsMarkup = plotList.map((c, idx) => {
+        const startX = xCenters[idx] - groupW / 2;
+        const sentVal = Number(c.sent) || 0;
+        const sentY = chartBottom - Math.max(4, Math.round((sentVal / yMax) * chartH));
+        const tooltip = `${c.title} (${c.segment} • ${c.date})\nSent: ${sentVal.toLocaleString()} | Delivered: ${(Number(c.delivered) || 0).toLocaleString()} | Read: ${(Number(c.read) || 0).toLocaleString()} | Replied: ${(Number(c.replied) || 0).toLocaleString()}`;
+        return `
+          <g>
+            ${seriesDefs.map((s, sIdx) => {
+              const v = Number(c[s.key]) || 0;
+              const h = v > 0 ? Math.max(4, Math.round((v / yMax) * chartH)) : 2;
+              const y = chartBottom - h;
+              const x = startX + sIdx * (singleBarW + gap);
+              return `
+                <rect x="${x.toFixed(1)}" y="${y}" width="${singleBarW.toFixed(1)}" height="${h}" rx="2.5" fill="${s.color}">
+                  <title>${escHtml(tooltip)}</title>
+                </rect>
+              `;
+            }).join('')}
+            ${sentVal > 0 ? `<text x="${xCenters[idx].toFixed(1)}" y="${Math.max(12, sentY - 4)}" text-anchor="middle" fill="#0f2547" font-size="9.5" font-weight="700">${sentVal.toLocaleString()}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+
+      svg.innerHTML = `${gridAndAxes}${barsMarkup}`;
+      return;
+    }
+
+    // Line or Area Graph
+    const defsMarkup = chartType === 'area' ? `
+      <defs>
+        ${seriesDefs.map(s => `
+          <linearGradient id="${s.gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${s.color}" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="${s.color}" stop-opacity="0.02" />
+          </linearGradient>
+        `).join('')}
+      </defs>
+    ` : '';
+
+    const seriesMarkup = seriesDefs.map(s => {
+      const pts = plotList.map((c, i) => {
+        const v = Number(c[s.key]) || 0;
+        const y = chartBottom - Math.round((v / yMax) * chartH);
+        return { x: xCenters[i], y, v, c };
+      });
+      const polyPts = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      let areaHtml = '';
+      if (chartType === 'area') {
+        if (pts.length >= 2) {
+          const first = pts[0];
+          const last = pts[pts.length - 1];
+          const areaPts = `${first.x.toFixed(1)},${chartBottom} ${polyPts} ${last.x.toFixed(1)},${chartBottom}`;
+          areaHtml = `<polygon points="${areaPts}" fill="url(#${s.gradId})" />`;
+        } else if (pts.length === 1) {
+          const p = pts[0];
+          const w = Math.min(44, slotW * 0.28);
+          areaHtml = `<rect x="${(p.x - w / 2).toFixed(1)}" y="${p.y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(2, chartBottom - p.y).toFixed(1)}" rx="4" fill="url(#${s.gradId})" />`;
+        }
+      }
+      const lineHtml = pts.length >= 2
+        ? `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />`
+        : '';
+      const dotsHtml = pts.map(p => `
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="#ffffff" stroke="${s.color}" stroke-width="2.1">
+          <title>${escHtml(p.c.title)} • ${s.label}: ${p.v.toLocaleString()}</title>
+        </circle>
+        ${s.key === 'sent' && p.v > 0 ? `<text x="${p.x.toFixed(1)}" y="${Math.max(12, p.y - 7)}" text-anchor="middle" fill="#0f2547" font-size="9.5" font-weight="700">${p.v.toLocaleString()}</text>` : ''}
+      `).join('');
+
+      return `<g>${areaHtml}${lineHtml}${dotsHtml}</g>`;
+    }).join('');
+
+    svg.innerHTML = `${defsMarkup}${gridAndAxes}${seriesMarkup}`;
+  }
+
   function renderDashboardCampaigns() {
+    renderDashboardCampaignChart();
     const campEl = document.getElementById('dashboardCampaignList');
     if (!campEl) return;
     if (state.campaigns.length === 0) {
+      const canLaunch = canAccessView('campaigns');
       campEl.innerHTML = `
-        <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:13px;">
-          No WhatsApp campaigns launched yet.
+        <div style="text-align:center;padding:10px 16px 6px;color:#64748b;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span>No WhatsApp campaigns launched yet.</span>
+          ${canLaunch ? `<button type="button" class="btn btn-whatsapp" id="dashEmptyLaunchCampBtn" style="padding:7px 14px;font-size:12px;">+ Launch WhatsApp Campaign</button>` : ''}
         </div>
       `;
+      document.getElementById('dashEmptyLaunchCampBtn')?.addEventListener('click', () => openWaCampaignModal());
       return;
     }
     const pager = paginateArray(state.campaigns, state.pagination.dashCampaignsPage, state.pagination.dashCampaignsSize);
@@ -903,18 +1223,18 @@ document.addEventListener('DOMContentLoaded', () => {
             </svg>
           </div>
           <div class="entity-info">
-            <div class="entity-name">${c.title}</div>
-            <div class="entity-sub">${c.segment} • ${c.date}</div>
+            <div class="entity-name">${escHtml(c.title)}</div>
+            <div class="entity-sub">${escHtml(c.segment)} • ${escHtml(c.date)}</div>
           </div>
         </div>
         <div class="campaign-status">
-          <span class="status-badge badge-completed">${c.status}</span>
+          <span class="status-badge badge-completed">${escHtml(c.status)}</span>
         </div>
         <div class="campaign-stats">
-          <div class="stat-col"><div class="stat-num">${c.sent.toLocaleString()}</div><div class="stat-lbl">Sent</div></div>
-          <div class="stat-col"><div class="stat-num">${c.delivered.toLocaleString()}</div><div class="stat-lbl">Delivered</div></div>
-          <div class="stat-col"><div class="stat-num">${c.read.toLocaleString()}</div><div class="stat-lbl">Read</div></div>
-          <div class="stat-col"><div class="stat-num">${c.replied.toLocaleString()}</div><div class="stat-lbl">Replied</div></div>
+          <div class="stat-col"><div class="stat-num">${(Number(c.sent) || 0).toLocaleString()}</div><div class="stat-lbl">Sent</div></div>
+          <div class="stat-col"><div class="stat-num">${(Number(c.delivered) || 0).toLocaleString()}</div><div class="stat-lbl">Delivered</div></div>
+          <div class="stat-col"><div class="stat-num">${(Number(c.read) || 0).toLocaleString()}</div><div class="stat-lbl">Read</div></div>
+          <div class="stat-col"><div class="stat-num">${(Number(c.replied) || 0).toLocaleString()}</div><div class="stat-lbl">Replied</div></div>
         </div>
       </div>
     `).join('') + `
@@ -939,6 +1259,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  initDashboardCampaignChartControl();
   renderDashboardFollowups();
   renderDashboardCampaigns();
   syncDashboardCounts();
@@ -1024,11 +1345,6 @@ document.addEventListener('DOMContentLoaded', () => {
       title: 'CRM &amp; WABA <span class="text-green">Settings</span>',
       sub: 'Configure WhatsApp Business API credentials, templates, and organization preferences.',
       actions: []
-    },
-    'login': {
-      title: 'AyushDoc+ <span class="text-green">Partner CRM Gateway</span>',
-      sub: 'Sign in to access your partner network, WhatsApp campaigns, and lead management portal.',
-      actions: []
     }
   };
 
@@ -1047,6 +1363,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   syncHeaderActions(state.currentView);
 
+  function setPartnersSubmenuOpen(isOpen) {
+    const navGroup = partnersToggle?.closest('.nav-group');
+    if (!navGroup) return;
+    navGroup.classList.toggle('open', Boolean(isOpen));
+    if (partnersSubmenu) partnersSubmenu.style.display = '';
+    const arrowBtn = partnersToggle?.querySelector('.submenu-arrow');
+    if (arrowBtn) {
+      arrowBtn.style.transform = '';
+      arrowBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+  }
+
   function setActiveSidebarItem(viewKey) {
     document.querySelectorAll('.sidebar-nav .nav-item, .sidebar-nav .submenu-item').forEach(el => {
       el.classList.remove('active');
@@ -1056,9 +1384,8 @@ document.addEventListener('DOMContentLoaded', () => {
       partnersToggle.classList.add('active');
       const subEl = document.querySelector(`.submenu-item[data-view="${viewKey}"]`);
       if (subEl) subEl.classList.add('active');
-      partnersSubmenu.style.display = 'flex';
-      partnersToggle.closest('.nav-group')?.classList.add('open');
     } else {
+      setPartnersSubmenuOpen(false);
       const navEl = document.querySelector(`.sidebar-nav .nav-item[data-view="${viewKey}"]`);
       if (navEl) navEl.classList.add('active');
     }
@@ -1284,20 +1611,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     };
 
-    const renderFollowupChip = (followup, partnerId) => {
-      const f = (followup || '').trim();
-      const lower = f.toLowerCase();
-      let cls = 'lp-followup-normal';
-      let icon = '📅';
-      if (lower === 'completed') {
-        cls = 'lp-followup-done';
-        icon = '✓';
-      } else if (lower.startsWith('today') || lower.startsWith('tomorrow')) {
-        cls = 'lp-followup-urgent';
-        icon = '⏰';
-      }
-      return `<button type="button" class="lp-followup-chip ${cls} lp-followup-btn" data-edit-followup="${partnerId}" title="Click to fix / change next follow-up date">${icon} <span>${f || 'Set Date'}</span><span class="lp-fu-caret">▾</span></button>`;
-    };
+    const renderFollowupChip = (followup, partnerId) => buildFollowupScheduleBtn(followup, partnerId, true);
 
     const totalSubmittedAll = state.partners.filter(p => getRepStatus(p) === 'Submitted').length;
     const totalPendingAll = state.partners.length - totalSubmittedAll;
@@ -1363,12 +1677,6 @@ document.addEventListener('DOMContentLoaded', () => {
               <option value="stage-desc" ${state.leadsFilter.sortBy === 'stage-desc' ? 'selected' : ''}>Stage Progress</option>
             </select>
             ${hasActiveFilters ? `<button type="button" class="lp-reset-btn" id="leadsResetFiltersBtn">Reset</button>` : ''}
-          </div>
-
-          <div class="lp-toolbar-right">
-            ${state.isAdmin && canAccessView('leads-upload') ? `<button class="btn btn-primary lp-compact-btn" id="leadsGoUploadBtn">📤 Upload &amp; Assign</button>` : ''}
-            ${canAccessView('settlements') ? `<button class="btn btn-outline lp-compact-btn" id="leadsGoSettleBtn">📋 Sales Reporting</button>` : ''}
-            ${canAccessView('leads-reports') ? `<button class="btn btn-outline lp-compact-btn" id="leadsGoReportsBtn">📊 Reports</button>` : ''}
           </div>
         </div>
 
@@ -1500,11 +1808,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ${renderPaginationBarHTML(pager, state.pagination.leadsPageSize, 'leads')}
       </div>
     `;
-
-    // Navigation buttons
-    document.getElementById('leadsGoUploadBtn')?.addEventListener('click', () => switchView('leads-upload'));
-    document.getElementById('leadsGoSettleBtn')?.addEventListener('click', () => switchView('settlements'));
-    document.getElementById('leadsGoReportsBtn')?.addEventListener('click', () => switchView('leads-reports'));
 
     // Stage summary strip click
     viewDynamic.querySelectorAll('#leadsStatusTabs [data-lead-st]').forEach(btn => {
@@ -2087,7 +2390,6 @@ document.addEventListener('DOMContentLoaded', () => {
               <p>Supports <strong>.csv, .xlsx, .xls, .tsv, .txt</strong> with columns: <strong>Name, Email ID, Contact Number, Doctor / Clinic or Hospital, Status of the Lead</strong></p>
               <div class="upload-actions-row">
                 <label for="leadsFileInput" class="btn btn-primary" id="browseCsvBtn" style="cursor:pointer;">Browse File</label>
-                <button type="button" class="btn btn-outline" id="loadDemoBatchBtn">⚡ Load 5 Sample Leads</button>
               </div>
             </div>
 
@@ -2460,6 +2762,92 @@ document.addEventListener('DOMContentLoaded', () => {
     bindPaginationEvents(viewDynamic, 'uploadHistory', 'uploadHistoryPage', 'uploadHistoryPageSize', renderLeadsUploadView);
   }
 
+  function openSalesDateModal(partnerId) {
+    const partner = state.partners.find(p => Number(p.id) === Number(partnerId));
+    if (!partner) return;
+    const s = partner.settlement || {};
+    const repSt = (s.reportStatus === 'Submitted' || s.settlementStatus === 'Settled') ? 'Submitted' : 'Pending';
+    const isSubmitted = repSt === 'Submitted';
+    const categoryLabel = (partner.type || '').replace(/s$/i, '');
+    const rawDate = (s.settledDate || '').trim();
+    let prettyDate = rawDate || 'Not submitted yet';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const d = new Date(rawDate + 'T00:00:00');
+      if (!Number.isNaN(d.getTime())) {
+        prettyDate = d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+      }
+    }
+
+    modalContent.classList.remove('modal-wide');
+    modalContent.innerHTML = `
+      <div class="modal-header">
+        <h3>Submitted Date</h3>
+        <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div class="wa-enq-modal-meta">
+        <div class="wa-enq-modal-person">
+          <div class="wa-enq-modal-name">${escHtml(partner.name)}</div>
+          <div class="wa-enq-modal-sub">
+            <span class="wa-seg-pill ${segPillClass(partner.type)}">${escHtml(categoryLabel)}</span>
+            <span class="status-badge ${isSubmitted ? 'badge-settled' : 'badge-partial'}">${repSt}</span>
+          </div>
+        </div>
+      </div>
+      <div class="wa-enq-modal-msg-box sr-modal-date-box">
+        <div class="sr-modal-date-main">${escHtml(prettyDate)}</div>
+        ${rawDate && prettyDate !== rawDate ? `<div class="sr-modal-date-iso">${escHtml(rawDate)}</div>` : ''}
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+        <button type="button" class="btn btn-primary" id="editSalesDateModalBtn">Change Date</button>
+      </div>
+    `;
+    modalBackdrop.style.display = 'flex';
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('cancelModalBtn').onclick = closeModal;
+    document.getElementById('editSalesDateModalBtn')?.addEventListener('click', () => {
+      openSettlementModal(partner.id);
+    });
+  }
+
+  function openSalesRemarkModal(partnerId) {
+    const partner = state.partners.find(p => Number(p.id) === Number(partnerId));
+    if (!partner) return;
+    const s = partner.settlement || {};
+    const repSt = (s.reportStatus === 'Submitted' || s.settlementStatus === 'Settled') ? 'Submitted' : 'Pending';
+    const isSubmitted = repSt === 'Submitted';
+    const categoryLabel = (partner.type || '').replace(/s$/i, '');
+
+    modalContent.classList.remove('modal-wide');
+    modalContent.innerHTML = `
+      <div class="modal-header">
+        <h3>Sales Person Remark</h3>
+        <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div class="wa-enq-modal-meta">
+        <div class="wa-enq-modal-person">
+          <div class="wa-enq-modal-name">${escHtml(partner.name)}</div>
+          <div class="wa-enq-modal-sub">
+            <span class="wa-seg-pill ${segPillClass(partner.type)}">${escHtml(categoryLabel)}</span>
+            <span class="status-badge ${isSubmitted ? 'badge-settled' : 'badge-partial'}">${repSt}</span>
+          </div>
+        </div>
+        <div class="wa-enq-modal-date">${s.settledDate ? `Date: ${escHtml(s.settledDate)}` : ''}</div>
+      </div>
+      <div class="wa-enq-modal-msg-box">${escHtml((s.notes || '').trim() || 'No remark recorded.')}</div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+        <button type="button" class="btn btn-primary" id="editSalesRemarkModalBtn">Edit Remark</button>
+      </div>
+    `;
+    modalBackdrop.style.display = 'flex';
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('cancelModalBtn').onclick = closeModal;
+    document.getElementById('editSalesRemarkModalBtn')?.addEventListener('click', () => {
+      openSettlementModal(partner.id);
+    });
+  }
+
   // ---- SIMPLIFIED SALES PERSON REPORTING VIEW ----
   function renderSettlementsView() {
     const allPartners = state.partners;
@@ -2495,25 +2883,32 @@ document.addEventListener('DOMContentLoaded', () => {
             <button class="filter-tab ${state.settlementFilter.status === 'Pending' ? 'active' : ''}" data-settle-st="Pending">Pending (${pendingCount})</button>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <input type="text" id="settlementSearchInput" value="${escHtml(state.settlementFilter.search)}" placeholder="Search lead, city, remarks..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;min-width:220px;font-family:inherit;" />
+            <input type="text" id="settlementSearchInput" value="${escHtml(state.settlementFilter.search)}" placeholder="Search lead or remarks..." style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;min-width:220px;font-family:inherit;" />
             <button class="btn btn-outline" id="exportSettlementCsvBtn">📥 Export Report CSV</button>
           </div>
         </div>
         <div class="table-no-scroll table-compact">
-          <table class="data-table">
+          <table class="data-table sr-clean-table">
+            <colgroup>
+              <col style="width:32%;" />
+              <col style="width:17%;" />
+              <col style="width:17%;" />
+              <col style="width:18%;" />
+              <col style="width:16%;" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Lead / Partner</th>
-                <th style="width:130px;">Report Status</th>
-                <th style="width:150px;">Submitted Date</th>
-                <th>Remarks / Notes</th>
-                <th style="width:110px;text-align:center;">Actions</th>
+                <th class="sr-th-center">Report Status</th>
+                <th class="sr-th-center">Submitted Date</th>
+                <th class="sr-th-center">Remarks</th>
+                <th class="sr-th-center">Actions</th>
               </tr>
             </thead>
             <tbody>
               ${pager.pageItems.length === 0 ? `
                 <tr>
-                  <td colspan="5" style="text-align:center;padding:28px;color:#64748b;">
+                  <td colspan="5" class="sr-empty-cell">
                     ${allPartners.length === 0 && !state.isAdmin
                       ? 'No leads assigned to your account yet. Once your Admin assigns fresh leads, you can submit reports here.'
                       : 'No reporting records match your filter.'}
@@ -2523,35 +2918,57 @@ document.addEventListener('DOMContentLoaded', () => {
                 const s = p.settlement || {};
                 const repSt = getRepStatus(p);
                 const isSubmitted = repSt === 'Submitted';
+                const categoryLabel = (p.type || '').replace(/s$/i, '');
                 return `
                   <tr>
                     <td data-label="Lead / Partner" class="td-primary">
                       <div class="followup-entity">
-                        <div class="avatar-circle ${p.color}">${p.initials}</div>
+                        <div class="avatar-circle ${p.color}">${escHtml(p.initials)}</div>
                         <div class="entity-info">
                           <div class="entity-name">${escHtml(p.name)}</div>
-                          <div class="entity-sub">
-                            ${escHtml(p.type.slice(0, -1))} • ${escHtml(p.city)}
-                            <span class="lead-mini-status ${p.badge}">${escHtml(p.status)}</span>
-                          </div>
+                          <div class="entity-sub sr-category-label">${escHtml(categoryLabel)}</div>
                         </div>
                       </div>
                     </td>
-                    <td data-label="Report Status">
+                    <td data-label="Report Status" class="sr-status-cell">
                       <span class="status-badge ${isSubmitted ? 'badge-settled' : 'badge-partial'}">${repSt}</span>
                     </td>
-                    <td data-label="Submitted Date" style="white-space:nowrap;color:#334155;font-weight:600;">
-                      ${s.settledDate ? escHtml(s.settledDate) : '<span style="color:#94a3b8;font-weight:500;">Not submitted</span>'}
+                    <td data-label="Submitted Date" class="sr-date-cell">
+                      ${s.settledDate ? `
+                        <button type="button" class="fu-schedule-pill fu-pill-scheduled sr-date-pill" data-view-settle-date="${p.id}" title="Click to view submitted date">
+                          <span class="fu-pill-left">
+                            <span class="fu-pill-icon">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="4" width="18" height="18" rx="2.5"/>
+                                <line x1="16" y1="2" x2="16" y2="6"/>
+                                <line x1="8" y1="2" x2="8" y2="6"/>
+                                <line x1="3" y1="10" x2="21" y2="10"/>
+                              </svg>
+                            </span>
+                            <span class="fu-pill-text"><span class="fu-pill-date">View Date</span></span>
+                          </span>
+                          <span class="fu-pill-caret" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                              <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                          </span>
+                        </button>
+                      ` : '<span class="sr-muted-dash">—</span>'}
                     </td>
-                    <td data-label="Remarks / Notes">
-                      <div style="max-width:340px;white-space:normal;font-size:13px;color:#334155;line-height:1.45;">
-                        ${s.notes ? escHtml(s.notes) : '<span style="color:#94a3b8;">—</span>'}
-                      </div>
+                    <td data-label="Remarks" class="sr-remarks-cell">
+                      ${(s.notes && s.notes.trim()) ? `
+                        <button type="button" class="wa-enq-view-msg-btn sr-view-remark-btn" data-view-settle-remark="${p.id}">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                          </svg>
+                          <span>View Remark</span>
+                        </button>
+                      ` : '<span class="sr-muted-dash">—</span>'}
                     </td>
-                    <td data-label="Actions" class="td-action" style="vertical-align:middle;">
-                      <div class="tpl-actions-col" style="width:94px;min-width:94px;margin:0 auto;">
-                        <button type="button" class="action-pill-btn pill-blue" data-manage-settle="${p.id}">${isSubmitted ? 'Edit Report' : 'Report'}</button>
-                        ${!isSubmitted ? `<button type="button" class="action-pill-btn pill-green" data-quick-full-settle="${p.id}">✓ Submit</button>` : ''}
+                    <td data-label="Actions" class="td-action sr-actions-cell">
+                      <div class="sr-actions-row">
+                        <button type="button" class="action-pill-btn pill-blue sr-act-btn" data-manage-settle="${p.id}">${isSubmitted ? 'Edit Report' : 'Report'}</button>
+                        ${!isSubmitted ? `<button type="button" class="action-pill-btn pill-green sr-act-btn" data-quick-full-settle="${p.id}">✓ Submit</button>` : ''}
                       </div>
                     </td>
                   </tr>
@@ -2582,6 +2999,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
       });
     }
+
+    viewDynamic.querySelectorAll('[data-view-settle-date]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openSalesDateModal(Number(btn.getAttribute('data-view-settle-date')));
+      });
+    });
+
+    viewDynamic.querySelectorAll('[data-view-settle-remark]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openSalesRemarkModal(Number(btn.getAttribute('data-view-settle-remark')));
+      });
+    });
 
     viewDynamic.querySelectorAll('[data-manage-settle]').forEach(btn => {
       btn.addEventListener('click', () => openSettlementModal(Number(btn.getAttribute('data-manage-settle'))));
@@ -3130,15 +3559,16 @@ document.addEventListener('DOMContentLoaded', () => {
       openLeadDetailModal(partner.id);
     });
 
-    document.getElementById('settlementForm').onsubmit = (e) => {
+    document.getElementById('settlementForm').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const reportStatus = fd.get('reportStatus')?.toString() === 'Submitted' ? 'Submitted' : 'Pending';
       const dt = fd.get('settledDate')?.toString() || todayISO();
       const notes = fd.get('notes')?.toString().trim() || '';
 
-      partner.settlement = {
-        ...partner.settlement,
+      const livePartner = state.partners.find(p => Number(p.id) === Number(partnerId)) || partner;
+      livePartner.settlement = {
+        ...(livePartner.settlement || {}),
         reportStatus,
         settlementStatus: reportStatus === 'Submitted' ? 'Settled' : 'Unsettled',
         settledDate: dt,
@@ -3146,20 +3576,21 @@ document.addEventListener('DOMContentLoaded', () => {
       };
 
       persistState();
-      syncPartnerToServer(partner);
+      if (returnToLead) {
+        openLeadDetailModal(livePartner.id);
+      } else {
+        closeAndReset();
+      }
+      refreshCurrentView();
+      await syncPartnerToServer(livePartner);
       refreshCurrentView();
       window.AyushUserManagement?.logCrmEvent(
         'SALES_REPORT_UPDATED',
         'settlements',
-        partner.id,
-        `Updated sales report for ${partner.name}: ${reportStatus}${notes ? ' — ' + notes : ''}`
+        livePartner.id,
+        `Updated sales report for ${livePartner.name}: ${reportStatus}${notes ? ' — ' + notes : ''}`
       );
-      showToast(`Report ${reportStatus === 'Submitted' ? 'submitted' : 'saved as Pending'} for ${partner.name}!`);
-      if (returnToLead) {
-        openLeadDetailModal(partner.id);
-      } else {
-        closeAndReset();
-      }
+      showToast(`Report ${reportStatus === 'Submitted' ? 'submitted' : 'saved'} for ${livePartner.name}!`);
     };
   }
 
@@ -3609,50 +4040,141 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  function openFollowupDateModal(partnerId) {
+    const partner = state.partners.find(p => Number(p.id) === Number(partnerId));
+    if (!partner) return;
+    const categoryLabel = (partner.type || '').replace(/s$/i, '');
+    const rawFu = String(partner.followup || '').trim() || 'Not scheduled';
+    let dateMain = rawFu;
+    let timeSub = '';
+    if (rawFu.includes(',')) {
+      const [dPart, ...rest] = rawFu.split(',');
+      dateMain = dPart.trim();
+      timeSub = rest.join(',').trim();
+    }
+
+    modalContent.classList.remove('modal-wide');
+    modalContent.innerHTML = `
+      <div class="modal-header">
+        <h3>Follow-up Date</h3>
+        <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div class="wa-enq-modal-meta">
+        <div class="wa-enq-modal-person">
+          <div class="wa-enq-modal-name">${escHtml(partner.name)}</div>
+          <div class="wa-enq-modal-sub">
+            <span class="wa-seg-pill ${segPillClass(partner.type)}">${escHtml(categoryLabel)}</span>
+            <span class="status-badge ${partner.badge}">${escHtml(partner.status)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="wa-enq-modal-msg-box sr-modal-date-box">
+        <div class="sr-modal-date-main">${escHtml(dateMain)}${timeSub ? ` • ${escHtml(timeSub)}` : ''}</div>
+        <div class="sr-modal-date-iso">${rawFu.toLowerCase() === 'completed' ? 'Follow-up completed' : 'Scheduled follow-up'}</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+        <button type="button" class="btn btn-primary" id="rescheduleFollowupModalBtn">Reschedule Date</button>
+      </div>
+    `;
+    modalBackdrop.style.display = 'flex';
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('cancelModalBtn').onclick = closeModal;
+    document.getElementById('rescheduleFollowupModalBtn')?.addEventListener('click', () => {
+      openQuickFollowupModal(partner.id);
+    });
+  }
+
   // ---- PAGINATED FOLLOW-UPS VIEW ----
   function renderFollowupsView() {
-    const pager = paginateArray(state.partners, state.pagination.followupsPage, state.pagination.followupsPageSize);
+    const isCompletedFu = (p) => String(p.followup || '').trim().toLowerCase() === 'completed';
+    const scheduledList = state.partners.filter(p => !isCompletedFu(p));
+    const completedList = state.partners.filter(p => isCompletedFu(p));
+    const allSorted = [...scheduledList, ...completedList];
+
+    const activeTab = state.followupsFilter?.tab || 'Scheduled';
+    const filteredList = activeTab === 'Scheduled'
+      ? scheduledList
+      : activeTab === 'Completed'
+        ? completedList
+        : allSorted;
+
+    const pager = paginateArray(filteredList, state.pagination.followupsPage, state.pagination.followupsPageSize);
     state.pagination.followupsPage = pager.currentPage;
 
+    const renderFuChip = (p) => `
+      <button type="button" class="fu-schedule-pill fu-pill-scheduled sr-date-pill" data-view-followup-date="${p.id}" title="Click to view follow-up date">
+        <span class="fu-pill-left">
+          <span class="fu-pill-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2.5"/>
+              <line x1="16" y1="2" x2="16" y2="6"/>
+              <line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          </span>
+          <span class="fu-pill-text"><span class="fu-pill-date">View Date</span></span>
+        </span>
+        <span class="fu-pill-caret" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </span>
+      </button>
+    `;
+
     viewDynamic.innerHTML = `
-      <div class="panel-card">
-        <div class="panel-header">
-          <div class="panel-title"><h2>All Scheduled Follow-ups (${state.partners.length})</h2></div>
+      <div class="panel-card fu-panel-card">
+        <div class="panel-header fu-panel-header">
+          <div class="fu-header-left">
+            <div class="panel-title"><h2>Scheduled Follow-ups (${filteredList.length})</h2></div>
+            <div class="filter-tabs fu-filter-tabs" id="followupFilterTabs">
+              <button type="button" class="filter-tab ${activeTab === 'Scheduled' ? 'active' : ''}" data-fu-tab="Scheduled">Scheduled (${scheduledList.length})</button>
+              <button type="button" class="filter-tab ${activeTab === 'Completed' ? 'active' : ''}" data-fu-tab="Completed">Completed (${completedList.length})</button>
+              <button type="button" class="filter-tab ${activeTab === 'All' ? 'active' : ''}" data-fu-tab="All">All (${allSorted.length})</button>
+            </div>
+          </div>
           <button class="btn btn-primary" id="inlineNewFollowupBtn">+ Schedule Follow-up</button>
         </div>
         <div class="table-no-scroll table-compact">
-          <table class="data-table">
+          <table class="data-table fu-clean-table">
             <thead>
               <tr>
-                <th>Partner / Lead</th>
-                <th>Specialty • City</th>
-                <th>Follow-up Schedule</th>
-                <th>Status</th>
-                <th>Quick Action</th>
+                <th class="fu-col-partner">Partner / Lead</th>
+                <th class="fu-col-phone">Contact</th>
+                <th class="fu-col-schedule">Follow-up Date</th>
+                <th class="fu-col-status">Status</th>
+                <th class="fu-col-action">Action</th>
               </tr>
             </thead>
             <tbody>
-              ${pager.pageItems.map(p => `
+              ${pager.pageItems.length === 0 ? `
+                <tr>
+                  <td colspan="5" class="fu-empty-cell">
+                    ${activeTab === 'Scheduled'
+                      ? 'No upcoming follow-ups scheduled. Click <strong>+ Schedule Follow-up</strong> to add one.'
+                      : 'No follow-up records found in this view.'}
+                  </td>
+                </tr>
+              ` : pager.pageItems.map(p => `
                 <tr>
                   <td data-label="Partner / Lead" class="td-primary">
                     <div class="followup-entity">
-                      <div class="avatar-circle ${p.color}">${p.initials}</div>
+                      <div class="avatar-circle ${p.color}">${escHtml(p.initials)}</div>
                       <div class="entity-info">
-                        <div class="entity-name">${p.name}</div>
-                        <div class="entity-sub">${p.type.slice(0, -1)} • ${p.phone}</div>
+                        <div class="entity-name">${escHtml(p.name)}</div>
+                        <div class="entity-sub fu-category-label">${escHtml((p.type || '').replace(/s$/i, ''))}</div>
                       </div>
                     </div>
                   </td>
-                  <td data-label="Specialty • City">${p.specialty} • ${p.city}</td>
-                  <td data-label="Follow-up Schedule" style="white-space:nowrap;">
-                    <button type="button" class="fu-inline-edit-btn" data-edit-followup="${p.id}" title="Click to fix / schedule follow-up date">
-                      <span>📅 ${p.followup}</span>
-                    </button>
+                  <td data-label="Contact" class="fu-phone-cell">${escHtml(p.phone || '—')}</td>
+                  <td data-label="Follow-up Date" class="fu-schedule-cell">${renderFuChip(p)}</td>
+                  <td data-label="Status" class="fu-status-cell">
+                    <span class="status-badge ${p.badge}">${escHtml(p.status)}</span>
                   </td>
-                  <td data-label="Status"><span class="status-badge ${p.badge}">${p.status}</span></td>
-                  <td data-label="Quick Action" class="td-action">
+                  <td data-label="Action" class="td-action fu-action-cell">
                     <div class="followup-actions">
-                      <button type="button" class="wa-action-btn" data-wa="${p.name}" data-wa-phone="${p.phone}">
+                      <button type="button" class="wa-action-btn" data-wa="${escHtml(p.name)}" data-wa-phone="${escHtml(p.phone || '')}">
                         ${waSvgIcon}
                         <span>WhatsApp</span>
                       </button>
@@ -3667,14 +4189,230 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
+    viewDynamic.querySelectorAll('#followupFilterTabs [data-fu-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.followupsFilter.tab = btn.getAttribute('data-fu-tab') || 'Scheduled';
+        state.pagination.followupsPage = 1;
+        renderFollowupsView();
+      });
+    });
+
+    viewDynamic.querySelectorAll('[data-view-followup-date]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openFollowupDateModal(Number(btn.getAttribute('data-view-followup-date')));
+      });
+    });
+
     document.getElementById('inlineNewFollowupBtn')?.addEventListener('click', openNewFollowupModal);
     bindPaginationEvents(viewDynamic, 'followups', 'followupsPage', 'followupsPageSize', renderFollowupsView);
   }
 
-  // ---- 1. WHATSAPP CAMPAIGNS VIEW (Simplified Templates & Sent Campaigns) ----
-  async function renderCampaignsView(filterSegment = 'All', requestedTab) {
+  // ---- WHATSAPP WEBSITE ENQUIRIES LOADER, SIDEBAR BADGE & EMBED MODAL ----
+  function getWaEnquirySeenKey() {
+    const uid = state.authUser?.id || state.currentUser?.id || 'default';
+    return `ayush_wa_enq_seen_max_id_${uid}`;
+  }
+
+  function markWaEnquiriesSeen() {
+    const list = state.whatsappEnquiries || [];
+    const maxId = list.reduce((mx, e) => Math.max(mx, Number(e.id) || 0), 0);
+    const key = getWaEnquirySeenKey();
+    const prev = Number(localStorage.getItem(key) || '0') || 0;
+    if (maxId > prev) {
+      localStorage.setItem(key, String(maxId));
+    }
+    const badgeEl = document.getElementById('navWaEnquiryBadge');
+    if (badgeEl) badgeEl.style.display = 'none';
+  }
+
+  function syncWaEnquirySidebarBadge() {
+    const badgeEl = document.getElementById('navWaEnquiryBadge');
+    if (!badgeEl) return;
+    if (state.currentView === 'campaigns') {
+      markWaEnquiriesSeen();
+      return;
+    }
+    const seenMaxId = Number(localStorage.getItem(getWaEnquirySeenKey()) || '0') || 0;
+    const unseenCnt = (state.whatsappEnquiries || []).filter(
+      e => (Number(e.id) || 0) > seenMaxId && (e.status || 'New') === 'New'
+    ).length;
+    if (unseenCnt > 0) {
+      badgeEl.textContent = unseenCnt > 99 ? '99+' : String(unseenCnt);
+      badgeEl.style.display = 'inline-flex';
+    } else {
+      badgeEl.style.display = 'none';
+    }
+  }
+
+  async function loadWhatsAppEnquiries(silent = false) {
+    try {
+      const res = await fetchJson('/api/whatsapp/enquiries');
+      const prevSig = (state.whatsappEnquiries || []).map(e => `${e.id}:${e.status}`).join('|');
+      state.whatsappEnquiries = Array.isArray(res.enquiries) ? res.enquiries : [];
+      state.whatsappEnquiryMeta = {
+        whatsapp_number: res.whatsapp_number || '+91 98470 99880',
+        ingest_endpoint: res.ingest_endpoint || `${window.location.origin}/api/whatsapp/enquiries/incoming`,
+        webhook_endpoint: res.webhook_endpoint || `${window.location.origin}/api/whatsapp/webhook`,
+        embed_script_url: res.embed_script_url || `${window.location.origin}/api/whatsapp/embed.js`,
+        embed_snippet: res.embed_snippet || `<script src="${window.location.origin}/api/whatsapp/embed.js" defer></script>`,
+        counts: res.counts || { total: state.whatsappEnquiries.length, new: 0, contacted: 0, converted: 0, closed: 0 }
+      };
+      const nextSig = state.whatsappEnquiries.map(e => `${e.id}:${e.status}`).join('|');
+      syncWaEnquirySidebarBadge();
+      if (state.currentView === 'campaigns' && (!silent || prevSig !== nextSig)) {
+        renderCampaignsView('All', state.campaignsTab || 'enquiries', true);
+      }
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function openWebsiteEmbedCodeModal() {
+    const meta = state.whatsappEnquiryMeta || {};
+    const waNum = meta.whatsapp_number || '+91 98470 99880';
+    const embedSnippet = meta.embed_snippet || `<script src="${window.location.origin}/api/whatsapp/embed.js" defer></script>`;
+    const ingestUrl = meta.ingest_endpoint || `${window.location.origin}/api/whatsapp/enquiries/incoming`;
+    const webhookUrl = meta.webhook_endpoint || `${window.location.origin}/api/whatsapp/webhook`;
+    const sampleJson = JSON.stringify({
+      name: 'Dr. Ananya Nair',
+      phone: '+91 98470 55112',
+      email: 'ananya@ayushclinic.in',
+      partner_type: 'Doctors',
+      message: 'Interested in joining AyushDoc+ Partner CRM',
+      source: 'Website WhatsApp'
+    }, null, 2);
+
+    modalContent.classList.add('modal-wide');
+    modalContent.innerHTML = `
+      <div class="modal-header">
+        <h3>Website Inbuilt WhatsApp Number Integration</h3>
+        <button class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:#334155;">
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 14px;">
+          <strong style="color:#15803d;">Connected WhatsApp Business Number:</strong>
+          <span style="font-weight:800;color:#0f2547;margin-left:6px;">${escHtml(waNum)}</span>
+          <div style="font-size:12px;color:#475569;margin-top:3px;">
+            Embed the 1-line script below on your website. Every visitor enquiry via your inbuilt WhatsApp button is <strong>automatically saved</strong> here in the <strong>WhatsApp Enquiries</strong> table and synced to CRM Leads.
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#0f2547;">1. 1-Line Website WhatsApp Widget Embed (Recommended)</strong>
+            <button type="button" class="action-pill-btn pill-green" id="copyWaEmbedBtn">📋 Copy Script</button>
+          </div>
+          <div class="wa-embed-code-box">${escHtml(embedSnippet)}</div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#0f2547;">2. Direct Website Form POST API (CORS Enabled)</strong>
+            <button type="button" class="action-pill-btn pill-blue" id="copyWaIngestBtn">📋 Copy URL</button>
+          </div>
+          <div class="wa-embed-code-box">POST ${escHtml(ingestUrl)}
+Content-Type: application/json
+
+${escHtml(sampleJson)}</div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#0f2547;">3. Meta WhatsApp Cloud API Webhook (Direct WhatsApp Messages)</strong>
+            <button type="button" class="action-pill-btn pill-blue" id="copyWaWebhookBtn">📋 Copy Webhook</button>
+          </div>
+          <div class="wa-embed-code-box">${escHtml(webhookUrl)}</div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+        </div>
+      </div>
+    `;
+    modalBackdrop.style.display = 'flex';
+    const closeAndReset = () => { modalContent.classList.remove('modal-wide'); closeModal(); };
+    document.getElementById('closeModalBtn').onclick = closeAndReset;
+    document.getElementById('cancelModalBtn').onclick = closeAndReset;
+
+    const copyTxt = async (txt, label) => {
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast(`${label} copied to clipboard!`);
+      } catch (_) {
+        showToast(`${label}: ${txt}`);
+      }
+    };
+    document.getElementById('copyWaEmbedBtn')?.addEventListener('click', () => copyTxt(embedSnippet, 'Website Embed Script'));
+    document.getElementById('copyWaIngestBtn')?.addEventListener('click', () => copyTxt(ingestUrl, 'Enquiry API URL'));
+    document.getElementById('copyWaWebhookBtn')?.addEventListener('click', () => copyTxt(webhookUrl, 'Meta Webhook URL'));
+  }
+
+  function formatEnqDateParts(iso) {
+    if (!iso) return { date: 'Today', time: 'Just now' };
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) {
+      const s = String(iso).replace('T', ' ');
+      return { date: s.slice(0, 10), time: s.slice(11, 16) };
+    }
+    return {
+      date: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+      time: d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    };
+  }
+
+  function segPillClass(seg) {
+    const s = String(seg || '').toLowerCase();
+    if (s.includes('clinic')) return 'wa-seg-clinics';
+    if (s.includes('hosp')) return 'wa-seg-hospitals';
+    return 'wa-seg-doctors';
+  }
+
+  function openWaEnquiryMessageModal(enq) {
+    if (!enq) return;
+    const dt = formatEnqDateParts(enq.createdAt);
+    const categoryLabel = (enq.partnerType || 'Doctors').replace(/s$/i, '');
+    modalContent.classList.remove('modal-wide');
+    modalContent.innerHTML = `
+      <div class="modal-header">
+        <h3>Enquiry Message</h3>
+        <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+      </div>
+      <div class="wa-enq-modal-meta">
+        <div class="wa-enq-modal-person">
+          <div class="wa-enq-modal-name">${escHtml(enq.name || 'Visitor')}</div>
+          <div class="wa-enq-modal-sub">
+            <span class="wa-seg-pill ${segPillClass(enq.partnerType)}">${escHtml(categoryLabel)}</span>
+            <span class="wa-enq-modal-phone">${escHtml(enq.phone || '—')}</span>
+          </div>
+        </div>
+        <div class="wa-enq-modal-date">${escHtml(dt.date)}${dt.time ? ` • ${escHtml(dt.time)}` : ''}</div>
+      </div>
+      <div class="wa-enq-modal-msg-box">${escHtml(enq.message || 'No message provided.')}</div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelModalBtn">Close</button>
+        <button type="button" class="btn btn-whatsapp" id="waEnqModalReplyBtn">Reply on WhatsApp</button>
+      </div>
+    `;
+    modalBackdrop.style.display = 'flex';
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('cancelModalBtn').onclick = closeModal;
+    document.getElementById('waEnqModalReplyBtn')?.addEventListener('click', () => {
+      closeModal();
+      openDirectWhatsAppModal(enq.name || 'Visitor', enq.phone || '');
+    });
+  }
+
+  // ---- 1. WHATSAPP CAMPAIGNS & AUTO-SAVED ENQUIRIES VIEW ----
+  async function renderCampaignsView(filterSegment = 'All', requestedTab, skipEnquiryFetch = false) {
     if (requestedTab) state.campaignsTab = requestedTab;
-    const activeTab = state.campaignsTab || 'templates';
+    const activeTab = state.campaignsTab || 'enquiries';
+
+    markWaEnquiriesSeen();
+    if (!skipEnquiryFetch) {
+      await loadWhatsAppEnquiries(true);
+      markWaEnquiriesSeen();
+    }
 
     const filteredCampaigns = filterSegment === 'All'
       ? state.campaigns
@@ -3683,12 +4421,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const pager = paginateArray(filteredCampaigns, state.pagination.campaignsPage, state.pagination.campaignsPageSize);
     state.pagination.campaignsPage = pager.currentPage;
 
-    const segPillClass = (seg) => {
-      const s = String(seg || '').toLowerCase();
-      if (s.includes('clinic')) return 'wa-seg-clinics';
-      if (s.includes('hosp')) return 'wa-seg-hospitals';
-      return 'wa-seg-doctors';
-    };
+    const enquiriesAll = state.whatsappEnquiries || [];
+    const enqStatusFilter = state.whatsappEnquiryFilter || 'All';
+    const enqSearchQ = (state.whatsappEnquirySearch || '').trim().toLowerCase();
+    const filteredEnquiries = enquiriesAll.filter(e => {
+      const matchSt = enqStatusFilter === 'All' || (e.status || 'New') === enqStatusFilter;
+      const matchQ = !enqSearchQ
+        || String(e.name || '').toLowerCase().includes(enqSearchQ)
+        || String(e.phone || '').toLowerCase().includes(enqSearchQ)
+        || String(e.email || '').toLowerCase().includes(enqSearchQ)
+        || String(e.message || '').toLowerCase().includes(enqSearchQ)
+        || String(e.source || '').toLowerCase().includes(enqSearchQ)
+        || String(e.partnerType || '').toLowerCase().includes(enqSearchQ);
+      return matchSt && matchQ;
+    });
+    const enqPager = paginateArray(filteredEnquiries, state.pagination.enquiriesPage, state.pagination.enquiriesPageSize);
+    state.pagination.enquiriesPage = enqPager.currentPage;
 
     const cleanPreviewText = (txt) => String(txt || '')
       .replace(/\{\{1\}\}/g, '[Name]')
@@ -3771,17 +4519,114 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const indexedTemplates = templates.map((t, i) => ({ ...t, _origIdx: i }));
+    const waConfiguredNum = state.whatsappEnquiryMeta?.whatsapp_number || '+91 98470 99880';
 
     viewDynamic.innerHTML = `
       <div class="settings-tabs-bar">
         <div class="filter-tabs" id="waCampaignPageTabs">
+          <button type="button" class="filter-tab ${activeTab === 'enquiries' ? 'active' : ''}" data-camp-tab="enquiries">WhatsApp Enquiries (${enquiriesAll.length})</button>
           <button type="button" class="filter-tab ${activeTab === 'templates' ? 'active' : ''}" data-camp-tab="templates">Message Templates (<span id="waTplCountBadge">${templates.length}</span>)</button>
           <button type="button" class="filter-tab ${activeTab === 'history' ? 'active' : ''}" data-camp-tab="history">Sent Campaigns (${state.campaigns.length})</button>
         </div>
         <button type="button" class="btn btn-whatsapp" id="inlineLaunchCampaignBtn">+ New Broadcast</button>
       </div>
 
-      ${activeTab === 'templates' ? `
+      ${activeTab === 'enquiries' ? `
+        <div class="panel-card">
+          <div class="wa-enq-banner">
+            <div class="wa-enq-banner-info">
+              <span class="wa-enq-live-pill"><span class="wa-enq-live-dot"></span> Auto-Capture Active</span>
+              <span>Inbuilt WhatsApp Number: <strong>${escHtml(waConfiguredNum)}</strong></span>
+              <span style="color:#64748b;">• Enquiries from your website WhatsApp number save automatically to this table</span>
+            </div>
+            <div class="wa-enq-banner-actions">
+              <button type="button" class="btn btn-outline" id="waOpenEmbedModalBtn" style="padding:7px 12px;font-size:12px;">🔗 Website Embed Code</button>
+              <button type="button" class="btn btn-whatsapp" id="waSimulateEnqBtn" style="padding:7px 12px;font-size:12px;">+ Test Website Enquiry</button>
+            </div>
+          </div>
+
+          <div class="wa-tpl-toolbar" style="margin-bottom:14px;">
+            <div class="filter-tabs" id="waEnqStatusTabs">
+              ${['All', 'New', 'Contacted', 'Converted', 'Closed'].map(st => {
+                const cnt = st === 'All' ? enquiriesAll.length : enquiriesAll.filter(e => (e.status || 'New') === st).length;
+                return `<button type="button" class="filter-tab ${enqStatusFilter === st ? 'active' : ''}" data-enq-status="${st}">${st} (${cnt})</button>`;
+              }).join('')}
+            </div>
+            <input type="text" id="waEnqSearchInput" class="wa-tpl-search" value="${escHtml(state.whatsappEnquirySearch || '')}" placeholder="Search name, phone, message..." />
+          </div>
+
+          <div class="wa-enq-table-wrap table-compact">
+            <table class="data-table wa-enq-table">
+              <colgroup>
+                <col style="width:26%;" />
+                <col style="width:20%;" />
+                <col style="width:22%;" />
+                <col style="width:16%;" />
+                <col style="width:16%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Enquirer</th>
+                  <th>WhatsApp</th>
+                  <th class="wa-enq-th-center">Enquiry Message</th>
+                  <th class="wa-enq-th-center">Status</th>
+                  <th class="wa-enq-th-center">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${enqPager.pageItems.length === 0 ? `
+                  <tr>
+                    <td colspan="5" class="wa-enq-empty-cell">
+                      No WhatsApp enquiries captured yet.
+                    </td>
+                  </tr>
+                ` : enqPager.pageItems.map(enq => {
+                  const categoryLabel = (enq.partnerType || 'Doctors').replace(/s$/i, '');
+                  return `
+                  <tr>
+                    <td data-label="Enquirer" class="td-primary">
+                      <div class="wa-enq-contact">
+                        <div class="wa-enq-contact-name" title="${escHtml(enq.name)}">${escHtml(enq.name)}</div>
+                        <div class="wa-enq-contact-meta">
+                          <span class="wa-seg-pill ${segPillClass(enq.partnerType)}">${escHtml(categoryLabel)}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="WhatsApp" class="wa-enq-phone-col">
+                      <span class="wa-enq-contact-phone" title="${escHtml(enq.phone)}">${escHtml(enq.phone || '—')}</span>
+                    </td>
+                    <td data-label="Enquiry Message" class="wa-enq-msg-col">
+                      <button type="button" class="wa-enq-view-msg-btn" data-view-enq-msg="${enq.id}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span>View Message</span>
+                      </button>
+                    </td>
+                    <td data-label="Status" class="wa-enq-status-col">
+                      <select class="wa-enq-status-select" data-enq-status-id="${enq.id}">
+                        ${['New', 'Contacted', 'Converted', 'Closed'].map(st => `
+                          <option value="${st}" ${(enq.status || 'New') === st ? 'selected' : ''}>${st}</option>
+                        `).join('')}
+                      </select>
+                    </td>
+                    <td data-label="Action" class="td-action wa-enq-action-col">
+                      <div class="wa-enq-actions-cell">
+                        <button type="button" class="wa-action-btn wa-enq-reply-btn" data-wa="${escHtml(enq.name)}" data-wa-phone="${escHtml(enq.phone)}">
+                          ${waSvgIcon}
+                          <span>Reply</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBarHTML(enqPager, state.pagination.enquiriesPageSize, 'enquiries')}
+        </div>
+      ` : activeTab === 'templates' ? `
         <div class="panel-card">
           <div class="wa-tpl-toolbar" style="margin-bottom:14px;">
             <div class="filter-tabs" id="waTplAudienceTabs">
@@ -3844,13 +4689,13 @@ document.addEventListener('DOMContentLoaded', () => {
                   </tr>
                 ` : pager.pageItems.map(c => `
                   <tr>
-                    <td data-label="Campaign" class="td-primary"><strong>${c.title}</strong></td>
-                    <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${c.segment}</span></td>
-                    <td data-label="Date" style="white-space:nowrap;">${c.date}</td>
-                    <td data-label="Sent" style="white-space:nowrap;"><strong>${c.sent.toLocaleString()}</strong></td>
-                    <td data-label="Status"><span class="status-badge badge-completed">${c.status}</span></td>
+                    <td data-label="Campaign" class="td-primary"><strong>${escHtml(c.title)}</strong></td>
+                    <td data-label="Audience"><span class="wa-seg-pill ${segPillClass(c.segment)}">${escHtml(c.segment)}</span></td>
+                    <td data-label="Date" style="white-space:nowrap;">${escHtml(c.date)}</td>
+                    <td data-label="Sent" style="white-space:nowrap;"><strong>${(Number(c.sent) || 0).toLocaleString()}</strong></td>
+                    <td data-label="Status"><span class="status-badge badge-completed">${escHtml(c.status)}</span></td>
                     <td data-label="Action" class="td-action" style="text-align:right;">
-                      <button type="button" class="wa-action-btn clone-campaign-btn" data-title="${c.title}" data-seg="${c.segment}">
+                      <button type="button" class="wa-action-btn clone-campaign-btn" data-title="${escHtml(c.title)}" data-seg="${escHtml(c.segment)}">
                         ${waSvgIcon}
                         <span>Send Again</span>
                       </button>
@@ -3867,11 +4712,71 @@ document.addEventListener('DOMContentLoaded', () => {
 
     viewDynamic.querySelectorAll('#waCampaignPageTabs [data-camp-tab]').forEach(tab => {
       tab.addEventListener('click', () => {
-        renderCampaignsView(filterSegment, tab.getAttribute('data-camp-tab'));
+        renderCampaignsView(filterSegment, tab.getAttribute('data-camp-tab'), true);
       });
     });
 
     document.getElementById('inlineLaunchCampaignBtn')?.addEventListener('click', () => openWaCampaignModal());
+    document.getElementById('waOpenEmbedModalBtn')?.addEventListener('click', openWebsiteEmbedCodeModal);
+    document.getElementById('waSimulateEnqBtn')?.addEventListener('click', async () => {
+      try {
+        const res = await fetchJson('/api/whatsapp/enquiries/test', { method: 'POST', body: '{}' });
+        showToast(res.message || 'Website WhatsApp enquiry saved automatically!');
+        state.pagination.enquiriesPage = 1;
+        await loadScopedLeadsFromServer(true);
+        await loadWhatsAppEnquiries(false);
+      } catch (err) {
+        showToast(err.message || 'Could not simulate enquiry.');
+      }
+    });
+
+    viewDynamic.querySelectorAll('#waEnqStatusTabs [data-enq-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.whatsappEnquiryFilter = btn.getAttribute('data-enq-status') || 'All';
+        state.pagination.enquiriesPage = 1;
+        renderCampaignsView(filterSegment, 'enquiries', true);
+      });
+    });
+
+    document.getElementById('waEnqSearchInput')?.addEventListener('input', (e) => {
+      state.whatsappEnquirySearch = e.target.value || '';
+      state.pagination.enquiriesPage = 1;
+      renderCampaignsView(filterSegment, 'enquiries', true);
+      const inp = document.getElementById('waEnqSearchInput');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    });
+
+    viewDynamic.querySelectorAll('[data-view-enq-msg]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-view-enq-msg');
+        const enq = enquiriesAll.find(item => String(item.id) === String(id));
+        if (enq) openWaEnquiryMessageModal(enq);
+      });
+    });
+
+    viewDynamic.querySelectorAll('[data-enq-status-id]').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        const id = Number(sel.getAttribute('data-enq-status-id'));
+        const nextStatus = sel.value;
+        try {
+          await fetchJson(`/api/whatsapp/enquiries/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: nextStatus })
+          });
+          showToast(`Enquiry #${id} marked as ${nextStatus}`);
+          await loadWhatsAppEnquiries(false);
+        } catch (err) {
+          showToast(err.message || 'Could not update status.');
+        }
+      });
+    });
+
+    bindPaginationEvents(viewDynamic, 'enquiries', 'enquiriesPage', 'enquiriesPageSize', () => {
+      renderCampaignsView(filterSegment, 'enquiries', true);
+    });
 
     let activeTplSeg = 'All';
     const tplTbody = document.getElementById('waQuickTplTbody');
@@ -4419,28 +5324,102 @@ document.addEventListener('DOMContentLoaded', () => {
     bindPaginationEvents(viewDynamic, 'campaigns', 'campaignsPage', 'campaignsPageSize', renderReportsView);
   }
 
+  let automationFilter = 'All';
+
   function renderAutomationView() {
+    const allRules = state.automations || [];
+    const activeCount = allRules.filter(a => a.enabled).length;
+    const pausedCount = allRules.length - activeCount;
+
+    const visibleRules = automationFilter === 'Active'
+      ? allRules.filter(a => a.enabled)
+      : automationFilter === 'Paused'
+        ? allRules.filter(a => !a.enabled)
+        : allRules;
+
+    const getRuleIconSvg = (id) => {
+      if (id === 1) {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+      }
+      if (id === 2) {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/></svg>`;
+      }
+      if (id === 3) {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`;
+      }
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5" rx="0.5"/><rect x="12.5" y="9" width="3" height="9" rx="0.5"/><rect x="18" y="5" width="3" height="13" rx="0.5"/></svg>`;
+    };
+
     viewDynamic.innerHTML = `
-      <div class="cards-grid-2">
-        ${state.automations.map(a => `
-          <div class="auto-card">
-            <div>
-              <div class="entity-name" style="font-size:15px;">⚡ ${a.title}</div>
-              <p class="entity-sub" style="margin-top:6px;line-height:1.45;">${a.desc}</p>
+      <div class="wf-shell">
+        <div class="wf-topbar-card">
+          <div class="wf-metrics-group">
+            <div class="wf-metric-chip wf-metric-total">
+              <span class="wf-metric-num">${allRules.length}</span>
+              <span class="wf-metric-lbl">Total Workflows</span>
             </div>
-            <button class="toggle-switch ${a.enabled ? 'on' : ''}" data-auto-id="${a.id}" aria-label="Toggle"></button>
+            <div class="wf-metric-chip wf-metric-active">
+              <span class="wf-metric-dot"></span>
+              <span class="wf-metric-num">${activeCount}</span>
+              <span class="wf-metric-lbl">Active</span>
+            </div>
+            <div class="wf-metric-chip wf-metric-paused">
+              <span class="wf-metric-dot"></span>
+              <span class="wf-metric-num">${pausedCount}</span>
+              <span class="wf-metric-lbl">Paused</span>
+            </div>
           </div>
-        `).join('')}
+          <div class="filter-tabs wf-filter-tabs" id="wfFilterTabs">
+            <button type="button" class="filter-tab ${automationFilter === 'All' ? 'active' : ''}" data-wf-filter="All">All (${allRules.length})</button>
+            <button type="button" class="filter-tab ${automationFilter === 'Active' ? 'active' : ''}" data-wf-filter="Active">Active (${activeCount})</button>
+            <button type="button" class="filter-tab ${automationFilter === 'Paused' ? 'active' : ''}" data-wf-filter="Paused">Paused (${pausedCount})</button>
+          </div>
+        </div>
+
+        <div class="wf-timeline-list">
+          ${visibleRules.map((a, idx) => `
+            <div class="wf-rule-row ${a.enabled ? 'is-active' : 'is-paused'}">
+              <div class="wf-step-rail">
+                <span class="wf-step-num">${String(idx + 1).padStart(2, '0')}</span>
+                ${idx < visibleRules.length - 1 ? '<span class="wf-step-line"></span>' : ''}
+              </div>
+              <div class="wf-rule-card">
+                <div class="wf-rule-icon-box tone-${((a.id - 1) % 4) + 1}">
+                  ${getRuleIconSvg(a.id)}
+                </div>
+                <div class="wf-rule-body">
+                  <div class="wf-rule-title">${escHtml(a.title)}</div>
+                  <p class="wf-rule-desc">${escHtml(a.desc)}</p>
+                </div>
+                <div class="wf-rule-controls">
+                  <span class="wf-state-badge ${a.enabled ? 'state-on' : 'state-off'}">
+                    <span class="wf-state-dot"></span>
+                    ${a.enabled ? 'Active' : 'Paused'}
+                  </span>
+                  <button type="button" class="toggle-switch ${a.enabled ? 'on' : ''}" data-auto-id="${a.id}" aria-label="Toggle ${escHtml(a.title)}"></button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
       </div>
     `;
+
+    viewDynamic.querySelectorAll('#wfFilterTabs [data-wf-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        automationFilter = btn.getAttribute('data-wf-filter') || 'All';
+        renderAutomationView();
+      });
+    });
+
     viewDynamic.querySelectorAll('.toggle-switch').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = Number(btn.getAttribute('data-auto-id'));
         const item = state.automations.find(x => x.id === id);
         if (item) {
           item.enabled = !item.enabled;
-          btn.classList.toggle('on', item.enabled);
           showToast(`${item.title}: ${item.enabled ? 'Enabled' : 'Paused'}`);
+          renderAutomationView();
         }
       });
     });
@@ -4945,340 +5924,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ---- DEDICATED CRM LOGIN VIEW ----
-  async function renderLoginView() {
-    viewDynamic.innerHTML = `
-      <div class="login-view-wrapper">
-        <main class="stitch-card" id="stitchLoginCard">
-          <!-- Top Status Bar Simulation -->
-          <div class="stitch-status-bar">
-            <span id="stitch-current-time">9:41</span>
-            <div class="stitch-status-icons">
-              <!-- Cellular -->
-              <svg style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19H19.65l-.62-1.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9zm0 2c3.87 0 7 3.13 7 7 0 1.51-.48 2.91-1.3 4.06L16.27 13.6c.15-.49.23-1.02.23-1.6 0-2.48-2.02-4.5-4.5-4.5S7.5 9.52 7.5 12c0 .58.08 1.11.23 1.6l-1.43 2.46C5.48 14.91 5 13.51 5 12c0-3.87 3.13-7 7-7z"/></svg>
-              <!-- Wifi -->
-              <svg style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 3.5c3.5 0 6.69 1.42 9 3.73l-9 9.02-9-9.02c2.31-2.31 5.5-3.73 9-3.73z"/></svg>
-              <!-- Battery -->
-              <div class="stitch-battery"><div class="stitch-battery-level"></div></div>
-            </div>
-          </div>
-
-          <div class="stitch-body">
-            <!-- Brand Header -->
-            <header class="stitch-brand-header">
-              <div class="stitch-logo-row">
-                <span class="stitch-logo-ayush">Ayush<span class="stitch-logo-doc">Doc</span></span>
-                <span class="stitch-logo-plus">+</span>
-              </div>
-              <div class="stitch-tagline-row">
-                <span class="stitch-tagline-text">Partner CRM</span>
-                <span class="stitch-tagline-dot"></span>
-                <span class="stitch-tagline-badge">v2.4 Live</span>
-              </div>
-              <h1 class="stitch-heading">Welcome to AyushDoc CRM 👋</h1>
-              <p class="stitch-subheading">Manage doctors, clinics, hospitals &amp; run verified WhatsApp outreach campaigns.</p>
-            </header>
-
-            <div id="loginPageAlertBox"></div>
-
-            <div id="loginPageContent">
-              <div class="um-empty-state" style="padding:16px;">Checking session...</div>
-            </div>
-          </div>
-
-          <!-- Footer -->
-          <footer class="stitch-footer">
-            <div class="stitch-ssl-badge">
-              <svg style="width:14px;height:14px;color:#10b981;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-              </svg>
-              <span>256-Bit SSL Encrypted &amp; HIPAA Compliant</span>
-            </div>
-            <p class="stitch-support-text">
-              Need partner access? <a class="stitch-support-link" id="stitchSupportLink">Contact AyushDoc Support</a>
-            </p>
-            <div class="stitch-ios-bar"></div>
-          </footer>
-        </main>
-      </div>
-    `;
-
-    // Live clock update in iOS status bar
-    const timeEl = document.getElementById('stitch-current-time');
-    if (timeEl) {
-      const d = new Date();
-      timeEl.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-    }
-
-    const alertBox = document.getElementById('loginPageAlertBox');
-    const contentBox = document.getElementById('loginPageContent');
-    const showLoginAlert = (type, msg) => {
-      if (!alertBox) return;
-      alertBox.innerHTML = `<div class="um-alert um-alert-${type}" style="margin-bottom:12px;border-radius:10px;">${escHtml(msg)}</div>`;
-    };
-
-    let authUser = null;
+  // ---- SIGN OUT HELPER (Redirects to standalone Home Sign-In page at '/') ----
+  async function performCrmSignOut() {
+    localStorage.removeItem('ayush_crm_token');
+    sessionStorage.removeItem('ayush_crm_token');
+    localStorage.removeItem('ayush_crm_user');
+    sessionStorage.removeItem('ayush_crm_user');
     try {
-      const authRes = await fetchJson('/api/auth/status');
-      authUser = authRes.authenticated ? authRes.user : null;
+      await fetchJson('/api/auth/logout', { method: 'POST', body: '{}' });
     } catch (_) {
-      authUser = null;
+      // Ignore network errors during logout and force redirect to home sign-in
     }
-
-    if (authUser) {
-      contentBox.innerHTML = `
-        <div class="login-auth-status-box">
-          <div class="avatar-circle avatar-blue" style="width:48px;height:48px;font-size:18px;margin:0 auto 10px;">
-            ${escHtml(authUser.full_name.slice(0, 2).toUpperCase())}
-          </div>
-          <h3 style="font-size:16px;color:#0f2547;margin-bottom:2px;">Currently Signed In</h3>
-          <div style="font-weight:700;color:#0b57d0;font-size:14px;">${escHtml(authUser.full_name)}</div>
-          <div class="entity-sub" style="margin-top:2px;">Role: <strong>${escHtml(authUser.role_name)}</strong> • ${escHtml(authUser.email)}</div>
-          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary" id="loginGoDashboardBtn">Continue to Dashboard →</button>
-            <button type="button" class="btn btn-outline" id="loginSwitchAccountBtn">Sign In as Another User</button>
-          </div>
-        </div>
-      `;
-
-      document.getElementById('loginGoDashboardBtn')?.addEventListener('click', () => {
-        window.location.hash = '#dashboard';
-        switchView('dashboard');
-      });
-
-      document.getElementById('loginSwitchAccountBtn')?.addEventListener('click', async () => {
-        if (window.AyushUserManagement?.logout) {
-          await window.AyushUserManagement.logout();
-        } else {
-          await fetchJson('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
-        }
-        await renderLoginView();
-      });
-      return;
-    }
-
-    const prefillEmail = localStorage.getItem('ayush_crm_remembered_email') || window.AyushUserManagement?.getPrefillEmail?.() || 'hari@gmail.com';
-
-    contentBox.innerHTML = `
-      <form id="crmLoginForm" novalidate>
-        <!-- Field: Work Email or Phone Number -->
-        <div class="stitch-field">
-          <label class="stitch-label" for="crmLoginEmail">Work Email or Phone Number</label>
-          <div class="stitch-input-wrap">
-            <div class="stitch-input-icon">
-              <svg style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-            </div>
-            <input type="text" id="crmLoginEmail" name="identifier" class="stitch-input" value="${escHtml(prefillEmail)}" required placeholder="name@ayushclinic.com or +91" />
-          </div>
-        </div>
-
-        <!-- Field: Password -->
-        <div class="stitch-field">
-          <div class="stitch-field-label-row">
-            <label class="stitch-label" for="crmLoginPassword" style="margin:0;">Password</label>
-            <button type="button" class="stitch-forgot-link" id="loginForgotPwLink">Forgot password?</button>
-          </div>
-          <div class="stitch-input-wrap">
-            <div class="stitch-input-icon">
-              <svg style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-            </div>
-            <input type="password" id="crmLoginPassword" name="password" class="stitch-input" required placeholder="••••••••••••" />
-            <button type="button" class="stitch-toggle-pw" id="loginTogglePwBtn" aria-label="Toggle password visibility">
-              <svg id="loginEyeIcon" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Keep me logged in & Secure Status -->
-        <div class="stitch-remember-row">
-          <label class="stitch-checkbox-label">
-            <input type="checkbox" id="loginRememberMe" checked /> Keep me logged in
-          </label>
-          <span class="stitch-secure-status">
-            <span class="stitch-secure-dot"></span> Secure Portal
-          </span>
-        </div>
-
-        <!-- Submit Button: Royal Blue matching stitch design -->
-        <button type="submit" class="stitch-btn-submit" id="crmLoginSubmitBtn">
-          <span id="crmLoginSubmitBtnText">Sign In to CRM</span>
-          <svg id="crmLoginSubmitBtnArrow" style="width:16px;height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-        </button>
-
-        <!-- Divider -->
-        <div class="stitch-divider"><span>Instant Quick Access</span></div>
-
-        <!-- Alternative Login Buttons -->
-        <div class="stitch-alt-buttons">
-          <button type="button" class="stitch-btn-alt stitch-btn-whatsapp" id="stitchWhatsAppOtpBtn">
-            <svg style="width:16px;height:16px;fill:#059669;" viewBox="0 0 24 24">
-              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.05 7.15C8.88 7.15 8.6 7.21 8.36 7.47C8.12 7.73 7.44 8.37 7.44 9.68C7.44 11 8.4 12.26 8.53 12.44C8.67 12.61 10.42 15.31 13.1 16.47C13.74 16.75 14.23 16.91 14.63 17.04C15.26 17.24 15.83 17.21 16.29 17.14C16.8 17.07 17.85 16.5 18.07 15.88C18.29 15.26 18.29 14.73 18.22 14.62C18.15 14.5 17.98 14.44 17.72 14.31C17.46 14.18 16.2 13.56 15.97 13.47C15.73 13.39 15.57 13.35 15.4 13.61C15.24 13.87 14.76 14.44 14.61 14.61C14.47 14.78 14.32 14.8 14.07 14.67C13.81 14.54 12.98 14.27 12 13.39C11.23 12.7 10.72 11.85 10.57 11.6C10.42 11.34 10.55 11.2 10.68 11.07C10.8 10.95 10.95 10.76 11.08 10.6C11.21 10.43 11.26 10.31 11.34 10.14C11.43 9.97 11.38 9.83 11.32 9.7C11.26 9.57 10.74 8.3 10.53 7.78C10.32 7.27 10.11 7.34 9.95 7.33C9.8 7.33 9.63 7.32 9.46 7.32L9.05 7.15Z"/>
-            </svg>
-            <span>Sign in with WhatsApp OTP</span>
-          </button>
-          <button type="button" class="stitch-btn-alt stitch-btn-google" id="stitchGoogleSsoBtn">
-            <svg style="width:14px;height:14px;" viewBox="0 0 24 24">
-              <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"/>
-              <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.34 24 12 24z" fill="#34A853"/>
-              <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z" fill="#FBBC05"/>
-              <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"/>
-            </svg>
-            <span>Partner Workspace Account</span>
-          </button>
-        </div>
-
-        <!-- Authorized Roles Hint -->
-        <div class="stitch-roles-hint">
-          <div class="stitch-roles-title">Authorized Roles &amp; Portals (Click to Auto-fill)</div>
-          <div class="stitch-roles-pills">
-            <button type="button" class="stitch-role-pill stitch-role-pill-doc" id="stitchRoleDoc">👨‍⚕️ Doctors</button>
-            <button type="button" class="stitch-role-pill stitch-role-pill-clinic" id="stitchRoleClinic">🏥 Clinics</button>
-            <button type="button" class="stitch-role-pill stitch-role-pill-hosp" id="stitchRoleHosp">🏢 Hospitals</button>
-            <button type="button" class="stitch-role-pill stitch-role-pill-admin" id="stitchRoleAdmin">🛡️ Admin</button>
-          </div>
-        </div>
-      </form>
-    `;
-
-    // Eye icon toggle for password
-    const toggleBtn = document.getElementById('loginTogglePwBtn');
-    const eyeSvg = document.getElementById('loginEyeIcon');
-    const pwInput = document.getElementById('crmLoginPassword');
-    const emInput = document.getElementById('crmLoginEmail');
-
-    toggleBtn?.addEventListener('click', () => {
-      if (!pwInput) return;
-      const isPw = pwInput.type === 'password';
-      pwInput.type = isPw ? 'text' : 'password';
-      if (eyeSvg) {
-        if (isPw) {
-          eyeSvg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />`;
-        } else {
-          eyeSvg.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />`;
-        }
-      }
-    });
-
-    // Role Auto-fill Handlers
-    document.getElementById('stitchRoleDoc')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'hari@gmail.com';
-      if (pwInput) { pwInput.value = 'admin123'; pwInput.focus(); }
-      showToast('Loaded Dr. Hari (Doctor & Accounts Partner)');
-    });
-
-    document.getElementById('stitchRoleClinic')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'hari@gmail.com';
-      if (pwInput) { pwInput.value = 'admin123'; pwInput.focus(); }
-      showToast('Loaded Sanjeevani Clinic Partner credentials');
-    });
-
-    document.getElementById('stitchRoleHosp')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'john@example.com';
-      if (pwInput) { pwInput.value = 'Admin@123'; pwInput.focus(); }
-      showToast('Loaded Multi-Specialty Hospital Director demo');
-    });
-
-    document.getElementById('stitchRoleAdmin')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'john@example.com';
-      if (pwInput) { pwInput.value = 'Admin@123'; pwInput.focus(); }
-      showToast('Loaded Super Admin (john@example.com)');
-    });
-
-    // Google SSO Simulation
-    document.getElementById('stitchGoogleSsoBtn')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'john@example.com';
-      if (pwInput) pwInput.value = 'Admin@123';
-      showToast('Authenticated via Partner Workspace Account!');
-      document.getElementById('crmLoginForm')?.dispatchEvent(new Event('submit'));
-    });
-
-    // WhatsApp OTP Action
-    document.getElementById('stitchWhatsAppOtpBtn')?.addEventListener('click', () => {
-      if (emInput) emInput.value = 'hari@gmail.com';
-      if (pwInput) pwInput.value = 'admin123';
-      showToast('WhatsApp OTP Verified (Passcode: 849201). Signing in as Hari...');
-      document.getElementById('crmLoginForm')?.dispatchEvent(new Event('submit'));
-    });
-
-    document.getElementById('loginForgotPwLink')?.addEventListener('click', () => {
-      window.location.hash = '#reset-password';
-      switchView('user-management');
-    });
-
-    document.getElementById('stitchSupportLink')?.addEventListener('click', () => {
-      showToast('AyushDoc+ Support: support@ayushdoc.in | WhatsApp: +91 98470 11223');
-    });
-
-    let isSubmitting = false;
-    document.getElementById('crmLoginForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (isSubmitting) return;
-
-      const identifier = (emInput?.value || '').trim();
-      const password = pwInput?.value || '';
-      const remember = document.getElementById('loginRememberMe')?.checked;
-      const btn = document.getElementById('crmLoginSubmitBtn');
-      const btnText = document.getElementById('crmLoginSubmitBtnText');
-      const btnArrow = document.getElementById('crmLoginSubmitBtnArrow');
-
-      if (!identifier || !password) {
-        showLoginAlert('error', 'Please enter your work email or phone number, and password.');
-        return;
-      }
-
-      isSubmitting = true;
-      if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = 'Signing in to CRM...';
-
-      try {
-        const res = await fetchJson('/api/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ identifier, email: identifier, password })
-        });
-
-        if (remember) {
-          localStorage.setItem('ayush_crm_remembered_email', identifier);
-        } else {
-          localStorage.removeItem('ayush_crm_remembered_email');
-        }
-
-        showLoginAlert('success', `${res.message} Loading your AyushDoc+ dashboard...`);
-        showToast(res.message);
-
-        if (res.user) {
-          const avEl = document.getElementById('headerUserAvatar');
-          const nameEl = document.getElementById('headerUserName');
-          const orgEl = document.getElementById('headerUserOrg');
-          if (avEl) avEl.textContent = res.user.full_name.slice(0, 2).toUpperCase();
-          if (nameEl) nameEl.textContent = res.user.full_name;
-          if (orgEl) orgEl.textContent = res.user.role_name || 'AyushDoc+ CRM';
-        }
-
-        if (window.AyushUserManagement?.refreshAuthStatus) {
-          await window.AyushUserManagement.refreshAuthStatus();
-        }
-
-        setTimeout(() => {
-          window.location.hash = '#dashboard';
-          switchView('dashboard');
-        }, 650);
-
-      } catch (err) {
-        showLoginAlert('error', err.message);
-        showToast(err.message);
-      } finally {
-        isSubmitting = false;
-        if (btn) btn.disabled = false;
-        if (btnText) btnText.textContent = 'Sign In to CRM';
-      }
-    });
+    window.location.replace('/');
   }
 
   function switchView(viewKey, searchQuery = '') {
     closeMobileSidebar();
+
+    if (viewKey === 'login') {
+      const snap = getAuthPermissionsSnapshot();
+      if (!snap.authenticated || !snap.user) {
+        window.location.replace('/');
+        return;
+      }
+      viewKey = getFirstAllowedView() || 'dashboard';
+    }
 
     // Enforce module view access BEFORE changing headings, active nav, or rendering the page
     const authSnap = getAuthPermissionsSnapshot();
@@ -5345,20 +6015,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     else if (viewKey === 'team') renderTeamView();
     else if (viewKey === 'settings') renderSettingsView();
-    else if (viewKey === 'login') renderLoginView();
   }
 
-  // ---- SIDEBAR AUTH ITEM SYNC (Sign In vs Sign Out) ----
+  // ---- SIDEBAR AUTH ITEM SYNC (Sign Out only — Sign In lives solely on standalone home page '/') ----
   function syncSidebarAuth(authState) {
     const loginItem = document.getElementById('navItemLogin');
     if (!loginItem) return;
-    const isAuth = Boolean(
-      authState?.authenticated ||
-      (authState?.user && authState.user.id) ||
-      localStorage.getItem('ayush_crm_token') ||
-      sessionStorage.getItem('ayush_crm_token') ||
-      (window.AyushUserManagement && window.AyushUserManagement.getCurrentUser())
-    );
     let user = authState?.user || (window.AyushUserManagement && window.AyushUserManagement.getCurrentUser());
     if (!user) {
       try {
@@ -5366,36 +6028,23 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (_) { user = null; }
     }
 
-    if (isAuth && user) {
-      const firstName = (user.full_name || 'Staff').split(' ')[0];
-      loginItem.setAttribute('data-view', 'signout');
-      loginItem.setAttribute('href', '#logout');
-      loginItem.setAttribute('title', `Logged in as ${user.full_name} (${user.role_name || 'CRM'}). Click to Sign Out.`);
-      loginItem.innerHTML = `
-        <span class="nav-icon" style="color:#ef4444;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-            <polyline points="16 17 21 12 16 7"/>
-            <line x1="21" y1="12" x2="9" y2="12"/>
-          </svg>
-        </span>
-        <span class="nav-label" style="color:#ef4444;font-weight:600;">Sign Out (${escHtml(firstName)})</span>
-      `;
-    } else {
-      loginItem.setAttribute('data-view', 'login');
-      loginItem.setAttribute('href', '#login');
-      loginItem.setAttribute('title', 'Sign in to AyushDoc+ CRM');
-      loginItem.innerHTML = `
-        <span class="nav-icon nav-icon-blue">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-            <polyline points="10 17 15 12 10 7"/>
-            <line x1="15" y1="12" x2="3" y2="12"/>
-          </svg>
-        </span>
-        <span class="nav-label">Sign In</span>
-      `;
-    }
+    const firstName = user?.full_name ? user.full_name.split(' ')[0] : '';
+    loginItem.setAttribute('data-view', 'signout');
+    loginItem.setAttribute('href', '#logout');
+    loginItem.setAttribute(
+      'title',
+      user ? `Logged in as ${user.full_name} (${user.role_name || 'CRM'}). Click to Sign Out.` : 'Sign out of AyushDoc+ CRM'
+    );
+    loginItem.innerHTML = `
+      <span class="nav-icon" style="color:#ef4444;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+      </span>
+      <span class="nav-label" style="color:#ef4444;font-weight:600;">${firstName ? `Sign Out (${escHtml(firstName)})` : 'Sign Out'}</span>
+    `;
   }
 
   window.addEventListener('ayush-auth-changed', (e) => {
@@ -5407,78 +6056,67 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.authAuthenticated) {
       loadScopedLeadsFromServer();
     } else {
-      state.partners = [];
-      state.campaigns = [];
-      state.isAdmin = false;
-      state.salespeople = [];
-      state.uploadHistory = [];
-      syncRoleScopedControls();
-      syncDashboardCounts();
-      renderDashboardFollowups();
-      renderDashboardCampaigns();
+      window.location.replace('/');
     }
   });
 
-  // Check auth status immediately on load and fetch user-scoped leads & campaigns from SQLite
+  // Check auth status immediately on load; redirect unauthenticated visitors to standalone Sign-In home page ('/')
   fetchJson('/api/auth/status').then(status => {
-    state.authAuthenticated = Boolean(status && status.authenticated && status.user);
-    state.authUser = status?.user || null;
-    state.authPermissions = status?.permissions || {};
+    if (!status || !status.authenticated || !status.user) {
+      localStorage.removeItem('ayush_crm_token');
+      sessionStorage.removeItem('ayush_crm_token');
+      localStorage.removeItem('ayush_crm_user');
+      sessionStorage.removeItem('ayush_crm_user');
+      window.location.replace('/');
+      return;
+    }
+    state.authAuthenticated = true;
+    state.authUser = status.user;
+    state.authPermissions = status.permissions || {};
     syncSidebarAuth(status);
     syncSidebarPermissions();
     renderUserDropdown();
-    if (status && status.authenticated) {
-      loadScopedLeadsFromServer();
-    } else {
-      syncRoleScopedControls();
-      syncDashboardCounts();
-      renderDashboardFollowups();
-      renderDashboardCampaigns();
+    loadScopedLeadsFromServer();
+
+    // Auto-sync live campaigns & leads periodically so incoming WhatsApp campaigns plot automatically
+    if (!window.__ayushLiveSyncTimer) {
+      window.__ayushLiveSyncTimer = setInterval(() => {
+        if (!document.hidden && state.authAuthenticated) {
+          loadScopedLeadsFromServer(true);
+        }
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.authAuthenticated) {
+          loadScopedLeadsFromServer(true);
+        }
+      });
     }
   }).catch(() => {
-    state.authAuthenticated = false;
-    state.authUser = null;
-    state.authPermissions = {};
-    syncSidebarAuth(null);
-    syncSidebarPermissions();
+    window.location.replace('/');
   });
 
   // ---- SIDEBAR CLICK LISTENERS ----
   document.querySelectorAll('.sidebar-nav [data-view]').forEach(link => {
-    link.addEventListener('click', (e) => {
+    link.addEventListener('click', async (e) => {
       e.preventDefault();
       const targetView = link.getAttribute('data-view');
 
       if (targetView === 'signout') {
         if (confirm('Are you sure you want to sign out of AyushDoc+ CRM?')) {
-          localStorage.removeItem('ayush_crm_token');
-          sessionStorage.removeItem('ayush_crm_token');
-          localStorage.removeItem('ayush_crm_user');
-          sessionStorage.removeItem('ayush_crm_user');
-          if (window.AyushUserManagement?.logout) {
-            window.AyushUserManagement.logout();
-          } else {
-            fetchJson('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
-          }
           showToast('Signed out successfully.');
-          window.location.href = '/login';
+          await performCrmSignOut();
         }
         return;
       }
 
       if (link.id === 'partnersToggle') {
         const navGroup = link.closest('.nav-group');
-        if (state.currentView === 'partners-all') {
-          navGroup.classList.toggle('open');
-          const isOpen = navGroup.classList.contains('open');
-          partnersSubmenu.style.display = isOpen ? 'flex' : 'none';
-          partnersToggle.querySelector('.submenu-arrow').style.transform = isOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+        const clickedArrow = Boolean(e.target.closest('.submenu-arrow'));
+        if (clickedArrow) {
+          setPartnersSubmenuOpen(!navGroup?.classList.contains('open'));
           return;
-        } else {
-          navGroup.classList.add('open');
-          partnersSubmenu.style.display = 'flex';
-          partnersToggle.querySelector('.submenu-arrow').style.transform = 'rotate(0deg)';
         }
+        setPartnersSubmenuOpen(false);
       }
 
       if (window.location.hash === '#' + targetView) {
@@ -5488,6 +6126,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+  });
+
+  document.getElementById('partnersArrowToggle')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      const navGroup = partnersToggle?.closest('.nav-group');
+      setPartnersSubmenuOpen(!navGroup?.classList.contains('open'));
+    }
   });
 
   document.querySelectorAll('[data-nav-trigger]').forEach(el => {
@@ -5508,11 +6155,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const userProfileBtn = document.getElementById('userProfileBtn');
   const userDropdown = document.getElementById('userDropdown');
 
-  const notifications = [
-    { id: 1, text: '<strong>Dr. Remya Prabha</strong> replied <em>"YES, interested in demo"</em> on WhatsApp.', time: '2 mins ago', unread: true, action: () => openDirectWhatsAppModal('Dr. Remya Prabha', '+91 98470 11223') },
-    { id: 2, text: 'Follow-up reminder: <strong>Sanjeevani Ayurveda Clinic</strong> scheduled today at 3:00 PM.', time: '18 mins ago', unread: true, action: () => switchView('followups') },
-    { id: 3, text: 'New Hospital Lead: <strong>Wellness Hospital (Kozhikode)</strong> requested tie-up details.', time: '1 hour ago', unread: true, action: () => switchView('hospitals') }
-  ];
+  const notifications = [];
 
   function renderNotifications() {
     if (!notifDropdown) return;
@@ -5525,10 +6168,12 @@ document.addEventListener('DOMContentLoaded', () => {
     notifDropdown.innerHTML = `
       <div class="dropdown-head">
         <strong>Notifications (${unreadCount} new)</strong>
-        <button class="dropdown-link-btn" id="markAllReadBtn">Mark all read</button>
+        ${notifications.length > 0 ? '<button class="dropdown-link-btn" id="markAllReadBtn">Mark all read</button>' : ''}
       </div>
       <div>
-        ${notifications.map(n => `
+        ${notifications.length === 0
+          ? '<div style="padding:18px 14px;text-align:center;color:#64748b;font-size:12.5px;">No new notifications.</div>'
+          : notifications.map(n => `
           <div class="notif-item ${n.unread ? 'unread' : ''}" data-notif-id="${n.id}">
             <span class="notif-dot"></span>
             <div>
@@ -5571,29 +6216,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderUserDropdown() {
     if (!userDropdown) return;
-    const authUser = window.AyushUserManagement?.getCurrentUser?.() || null;
-    const displayName = authUser ? authUser.full_name : (document.getElementById('headerUserName')?.textContent || 'Sign In');
+    const authUser = window.AyushUserManagement?.getCurrentUser?.() || state.authUser || null;
+    const displayName = authUser ? authUser.full_name : (document.getElementById('headerUserName')?.textContent || 'User');
     const displayRole = authUser ? authUser.role_name : (document.getElementById('headerUserOrg')?.textContent || 'AyushDoc+ CRM');
-    const displayEmail = authUser ? authUser.email : 'Not signed in';
-
-    const canUM = canAccessView('user-management');
-    const canTeam = canAccessView('team');
-    const canSettings = canAccessView('settings');
+    const displayEmail = authUser ? authUser.email : '';
+    const initials = (String(displayName || 'U').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || 'U').toUpperCase();
 
     userDropdown.innerHTML = `
-      <div class="dropdown-head" style="flex-direction:column;align-items:flex-start;gap:2px;">
-        <strong>${displayName} — ${displayRole}</strong>
-        <span style="font-size:11.5px;color:#64748b;">${displayEmail}</span>
+      <div class="user-menu-header">
+        <div class="user-menu-avatar">${escHtml(initials)}</div>
+        <div class="user-menu-meta">
+          <div class="user-menu-name" title="${escHtml(displayName)}">${escHtml(displayName)}</div>
+          <div class="user-menu-email" title="${escHtml(displayEmail)}">${escHtml(displayEmail)}</div>
+          <span class="user-menu-role-pill">${escHtml(displayRole)}</span>
+        </div>
       </div>
-      ${authUser ? `
-        <button class="menu-list-item" id="umProfileMenuBtn">👤 My Account &amp; Security</button>
-        ${canUM ? `<button class="menu-list-item" id="umManageMenuBtn">🛡️ User Management</button>` : ''}
-        ${canTeam ? `<button class="menu-list-item" id="teamMenuBtn">👥 Team &amp; Roles</button>` : ''}
-        ${canSettings ? `<button class="menu-list-item" id="wabaSettingsMenuBtn">⚙️ WABA &amp; CRM Settings</button>` : ''}
-        <button class="menu-list-item danger" id="signOutMenuBtn">🚪 Sign Out</button>
-      ` : `
-        <button class="menu-list-item" id="umSignInMenuBtn">🔐 Sign In / Setup Admin</button>
-      `}
+      <div class="user-menu-actions">
+        ${authUser ? `
+          <button type="button" class="user-menu-btn" id="umProfileMenuBtn">
+            <span class="user-menu-icon user-menu-icon-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+            </span>
+            <span>My Account Settings</span>
+          </button>
+          <div class="user-menu-divider"></div>
+          <button type="button" class="user-menu-btn danger" id="signOutMenuBtn">
+            <span class="user-menu-icon user-menu-icon-red">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </span>
+            <span>Sign Out</span>
+          </button>
+        ` : `
+          <button type="button" class="user-menu-btn" id="umSignInMenuBtn">
+            <span>Sign In</span>
+          </button>
+        `}
+      </div>
     `;
 
     document.getElementById('umProfileMenuBtn')?.addEventListener('click', () => {
@@ -5601,31 +6266,13 @@ document.addEventListener('DOMContentLoaded', () => {
       window.AyushUserManagement?.setActiveTab('profile');
       switchView('user-management');
     });
-    document.getElementById('umManageMenuBtn')?.addEventListener('click', () => {
-      userDropdown.classList.remove('open');
-      window.AyushUserManagement?.setActiveTab('users');
-      switchView('user-management');
-    });
     document.getElementById('umSignInMenuBtn')?.addEventListener('click', () => {
       userDropdown.classList.remove('open');
-      window.location.hash = '#login';
-      switchView('login');
-    });
-    document.getElementById('teamMenuBtn')?.addEventListener('click', () => {
-      userDropdown.classList.remove('open');
-      switchView('team');
-    });
-    document.getElementById('wabaSettingsMenuBtn')?.addEventListener('click', () => {
-      userDropdown.classList.remove('open');
-      switchView('settings');
+      window.location.replace('/');
     });
     document.getElementById('signOutMenuBtn')?.addEventListener('click', async () => {
       userDropdown.classList.remove('open');
-      if (window.AyushUserManagement?.logout) {
-        await window.AyushUserManagement.logout();
-      }
-      window.location.hash = '#login';
-      switchView('login');
+      await performCrmSignOut();
     });
   }
 
@@ -6433,7 +7080,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const handleHashRoute = () => {
       const h = (window.location.hash || '').toLowerCase();
       if (h === '#login') {
-        switchView('login');
+        if (window.history?.replaceState) {
+          window.history.replaceState(null, '', '#dashboard');
+        } else {
+          window.location.hash = '#dashboard';
+        }
+        switchView('dashboard');
       } else if (h === '#user-management' || h.startsWith('#activate') || h.startsWith('#reset-password')) {
         switchView('user-management');
       } else if (h === '#settings') {

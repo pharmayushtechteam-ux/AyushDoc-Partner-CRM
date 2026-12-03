@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261201g" />
+  <link rel="stylesheet" href="styles.css?v=20261203p" />
 </head>
 <body>
   <div class="crm-layout">
@@ -24,173 +24,210 @@
         <div class="brand-divider"></div>
       </div>
 
-      <nav class="sidebar-nav">
-        <a href="#dashboard" class="nav-item active" data-view="dashboard">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/>
-            </svg>
-          </span>
-          <span class="nav-label">Dashboard</span>
-        </a>
+      <nav class="sidebar-nav" aria-label="Main Navigation">
+        <!-- OVERVIEW -->
+        <div class="nav-section nav-section-first" data-section="overview">
+          <div class="nav-section-title">Overview</div>
+          <div class="nav-section-items">
+            <a href="#dashboard" class="nav-item active" data-view="dashboard">
+              <span class="nav-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/>
+                </svg>
+              </span>
+              <span class="nav-label">Dashboard</span>
+            </a>
 
-        <div class="nav-group open">
-          <a href="#partners" class="nav-item has-submenu" id="partnersToggle" data-view="partners-all">
-            <span class="nav-icon nav-icon-blue">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="9" cy="7" r="4"/>
-                <path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
-                <circle cx="17.5" cy="10.5" r="2.5"/>
-                <path d="M17.5 7v1M17.5 13v1M14.5 10.5h1M19.5 10.5h1"/>
-              </svg>
-            </span>
-            <span class="nav-label">Partners</span>
-            <span class="submenu-arrow">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </span>
-          </a>
-          <div class="submenu" id="partnersSubmenu">
-            <a href="#doctors" class="submenu-item" data-view="doctors"><span class="bullet">•</span> Doctors</a>
-            <a href="#clinics" class="submenu-item" data-view="clinics"><span class="bullet">•</span> Clinics</a>
-            <a href="#hospitals" class="submenu-item" data-view="hospitals"><span class="bullet">•</span> Hospitals</a>
+            <div class="nav-group" id="partnersNavGroup">
+              <a href="#partners" class="nav-item has-submenu" id="partnersToggle" data-view="partners-all">
+                <span class="nav-icon nav-icon-blue">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
+                    <circle cx="17.5" cy="10.5" r="2.5"/>
+                    <path d="M17.5 7v1M17.5 13v1M14.5 10.5h1M19.5 10.5h1"/>
+                  </svg>
+                </span>
+                <span class="nav-label">Partners</span>
+                <span class="submenu-arrow" id="partnersArrowToggle" role="button" tabindex="0" aria-label="Toggle Partners submenu" aria-expanded="false" title="Toggle partner categories">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"/>
+                  </svg>
+                </span>
+              </a>
+              <div class="submenu" id="partnersSubmenu">
+                <a href="#doctors" class="submenu-item" data-view="doctors"><span class="bullet">•</span> Doctors</a>
+                <a href="#clinics" class="submenu-item" data-view="clinics"><span class="bullet">•</span> Clinics</a>
+                <a href="#hospitals" class="submenu-item" data-view="hospitals"><span class="bullet">•</span> Hospitals</a>
+              </div>
+            </div>
           </div>
         </div>
 
-        <a href="#leads" class="nav-item" data-view="leads">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
-          </span>
-          <span class="nav-label">Leads &amp; Status</span>
-        </a>
+        <!-- LEADS & PIPELINE -->
+        <div class="nav-section" data-section="leads-pipeline">
+          <div class="nav-section-title">Leads &amp; Pipeline</div>
+          <div class="nav-section-items">
+            <a href="#leads" class="nav-item" data-view="leads">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                </svg>
+              </span>
+              <span class="nav-label">Leads &amp; Status</span>
+            </a>
 
-        <a href="#leads-upload" class="nav-item" data-view="leads-upload">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </span>
-          <span class="nav-label">Leads Upload</span>
-        </a>
+            <a href="#leads-upload" class="nav-item" data-view="leads-upload">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </span>
+              <span class="nav-label">Leads Upload</span>
+            </a>
 
-        <a href="#settlements" class="nav-item" data-view="settlements">
-          <span class="nav-icon nav-icon-green">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2"/>
-              <line x1="2" y1="10" x2="22" y2="10"/>
-              <path d="M16 15h2"/>
-              <path d="M6 15h4"/>
-            </svg>
-          </span>
-          <span class="nav-label">Sales Reporting</span>
-        </a>
+            <a href="#followups" class="nav-item" data-view="followups">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/>
+                  <line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                  <path d="M9 16l2 2 4-4"/>
+                </svg>
+              </span>
+              <span class="nav-label">Follow-ups</span>
+            </a>
+          </div>
+        </div>
 
-        <a href="#leads-reports" class="nav-item" data-view="leads-reports">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <line x1="16" y1="13" x2="8" y2="13"/>
-              <line x1="16" y1="17" x2="8" y2="17"/>
-              <polyline points="10 9 9 9 8 9"/>
-            </svg>
-          </span>
-          <span class="nav-label">All Leads Reports</span>
-        </a>
+        <!-- CAMPAIGNS & AUTOMATION -->
+        <div class="nav-section" data-section="campaigns-automation">
+          <div class="nav-section-title">Campaigns &amp; Automation</div>
+          <div class="nav-section-items">
+            <a href="#campaigns" class="nav-item" data-view="campaigns">
+              <span class="nav-icon nav-icon-green">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
+                </svg>
+              </span>
+              <span class="nav-label">WhatsApp Campaigns</span>
+              <span class="wa-nav-enq-badge" id="navWaEnquiryBadge" style="display:none;" title="New WhatsApp enquiries">0</span>
+            </a>
 
-        <a href="#followups" class="nav-item" data-view="followups">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-              <line x1="16" y1="2" x2="16" y2="6"/>
-              <line x1="8" y1="2" x2="8" y2="6"/>
-              <line x1="3" y1="10" x2="21" y2="10"/>
-              <path d="M9 16l2 2 4-4"/>
-            </svg>
-          </span>
-          <span class="nav-label">Follow-ups</span>
-        </a>
+            <a href="#automation" class="nav-item" data-view="automation">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                </svg>
+              </span>
+              <span class="nav-label">Automation</span>
+            </a>
+          </div>
+        </div>
 
-        <a href="#campaigns" class="nav-item" data-view="campaigns">
-          <span class="nav-icon nav-icon-green">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
-            </svg>
-          </span>
-          <span class="nav-label">WhatsApp Campaigns</span>
-        </a>
+        <!-- REPORTS & ANALYTICS -->
+        <div class="nav-section" data-section="reports-analytics">
+          <div class="nav-section-title">Reports &amp; Analytics</div>
+          <div class="nav-section-items">
+            <a href="#settlements" class="nav-item" data-view="settlements">
+              <span class="nav-icon nav-icon-green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2"/>
+                  <line x1="2" y1="10" x2="22" y2="10"/>
+                  <path d="M16 15h2"/>
+                  <path d="M6 15h4"/>
+                </svg>
+              </span>
+              <span class="nav-label">Sales Reporting</span>
+            </a>
 
-        <a href="#reports" class="nav-item" data-view="reports">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 3v18h18"/>
-              <rect x="7" y="13" width="2.5" height="5" rx="0.5"/>
-              <rect x="12" y="9" width="2.5" height="9" rx="0.5"/>
-              <rect x="17" y="5" width="2.5" height="13" rx="0.5"/>
-            </svg>
-          </span>
-          <span class="nav-label">Campaign Reports</span>
-        </a>
+            <a href="#leads-reports" class="nav-item" data-view="leads-reports">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                  <polyline points="10 9 9 9 8 9"/>
+                </svg>
+              </span>
+              <span class="nav-label">All Leads Reports</span>
+            </a>
 
-        <a href="#automation" class="nav-item" data-view="automation">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-            </svg>
-          </span>
-          <span class="nav-label">Automation</span>
-        </a>
+            <a href="#reports" class="nav-item" data-view="reports">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 3v18h18"/>
+                  <rect x="7" y="13" width="2.5" height="5" rx="0.5"/>
+                  <rect x="12" y="9" width="2.5" height="9" rx="0.5"/>
+                  <rect x="17" y="5" width="2.5" height="13" rx="0.5"/>
+                </svg>
+              </span>
+              <span class="nav-label">Campaign Reports</span>
+            </a>
+          </div>
+        </div>
 
-        <a href="#user-management" class="nav-item" data-view="user-management">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-          </span>
-          <span class="nav-label">User Management</span>
-        </a>
+        <!-- ADMINISTRATION -->
+        <div class="nav-section" data-section="administration">
+          <div class="nav-section-title">Administration</div>
+          <div class="nav-section-items">
+            <a href="#user-management" class="nav-item" data-view="user-management">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+              <span class="nav-label">User Management</span>
+            </a>
 
-        <a href="#team" class="nav-item" data-view="team">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-          </span>
-          <span class="nav-label">Team &amp; Roles</span>
-        </a>
+            <a href="#team" class="nav-item" data-view="team">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+              <span class="nav-label">Team &amp; Roles</span>
+            </a>
 
-        <a href="#settings" class="nav-item" data-view="settings">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
-          </span>
-          <span class="nav-label">Settings</span>
-        </a>
+            <a href="#settings" class="nav-item" data-view="settings">
+              <span class="nav-icon nav-icon-blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </span>
+              <span class="nav-label">Settings</span>
+            </a>
+          </div>
+        </div>
 
-        <a href="#login" class="nav-item" data-view="login" id="navItemLogin">
-          <span class="nav-icon nav-icon-blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-              <polyline points="10 17 15 12 10 7"/>
-              <line x1="15" y1="12" x2="3" y2="12"/>
-            </svg>
-          </span>
-          <span class="nav-label">Sign In</span>
-        </a>
+        <!-- ACCOUNT -->
+        <div class="nav-section nav-section-account" data-section="account">
+          <div class="nav-section-title">Account</div>
+          <div class="nav-section-items">
+            <a href="#logout" class="nav-item nav-item-signout" data-view="signout" id="navItemLogin" title="Sign out of AyushDoc+ CRM">
+              <span class="nav-icon" style="color:#ef4444;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+              </span>
+              <span class="nav-label" style="color:#ef4444;font-weight:600;">Sign Out</span>
+            </a>
+          </div>
+        </div>
       </nav>
 
       <!-- WHATSAPP BUSINESS CONNECTED CARD -->
@@ -204,7 +241,7 @@
           </div>
           <div class="waba-title-wrap">
             <div class="waba-title">WhatsApp Business</div>
-            <div class="waba-status">Connected</div>
+            <div class="waba-status" style="color:#64748b;">Disconnected</div>
           </div>
           <div class="waba-check">
             <svg viewBox="0 0 20 20" fill="none">
@@ -213,7 +250,7 @@
             </svg>
           </div>
         </div>
-        <div class="waba-id">WABA ID: 1668505274797804</div>
+        <div class="waba-id">WABA ID: Not configured</div>
         <button class="waba-btn" id="manageWabaBtn">Manage Integration</button>
       </div>
 
@@ -260,7 +297,7 @@
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
               </svg>
-              <span class="notif-badge" id="notifCount">3</span>
+              <span class="notif-badge" id="notifCount" style="display:none;">0</span>
             </button>
             <div class="header-dropdown notif-dropdown" id="notifDropdown"></div>
           </div>
@@ -288,35 +325,6 @@
           <div class="welcome-text">
             <h1 id="pageMainHeading">Welcome to <span class="text-green">AyushDoc CRM</span> <span class="wave-emoji">👋</span></h1>
             <p id="pageSubHeading">Manage doctors, clinics and hospitals, track follow-ups and run WhatsApp campaigns.</p>
-          </div>
-          <div class="welcome-actions">
-            <button class="btn btn-primary" id="openAddPartnerBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                <circle cx="9" cy="7" r="4"/>
-                <line x1="19" y1="8" x2="19" y2="14"/>
-                <line x1="22" y1="11" x2="16" y2="11"/>
-              </svg>
-              Add Partner
-            </button>
-            <button class="btn btn-outline" id="openNewFollowupBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#0d5bd9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                <line x1="16" y1="2" x2="16" y2="6"/>
-                <line x1="8" y1="2" x2="8" y2="6"/>
-                <line x1="3" y1="10" x2="21" y2="10"/>
-                <line x1="12" y1="13" x2="12" y2="17"/>
-                <line x1="10" y1="15" x2="14" y2="15"/>
-              </svg>
-              New Follow-up
-            </button>
-            <button class="btn btn-whatsapp" id="openWaCampaignBtn">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#ffffff" stroke-width="2"/>
-                <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#ffffff"/>
-              </svg>
-              WhatsApp Campaign
-            </button>
           </div>
         </section>
 
@@ -468,7 +476,7 @@
                     </svg>
                   </div>
                   <div class="stage-name">New Leads</div>
-                  <div class="stage-count" id="pipeNewLeads">286</div>
+                  <div class="stage-count" id="pipeNewLeads">0</div>
                 </div>
 
                 <div class="pipeline-stage stage-contacted" data-nav-trigger="leads" style="cursor:pointer;">
@@ -478,7 +486,7 @@
                     </svg>
                   </div>
                   <div class="stage-name">Contacted</div>
-                  <div class="stage-count" id="pipeContacted">198</div>
+                  <div class="stage-count" id="pipeContacted">0</div>
                 </div>
 
                 <div class="pipeline-stage stage-interested" data-nav-trigger="leads" style="cursor:pointer;">
@@ -490,7 +498,7 @@
                     </svg>
                   </div>
                   <div class="stage-name">Interested</div>
-                  <div class="stage-count" id="pipeInterested">128</div>
+                  <div class="stage-count" id="pipeInterested">0</div>
                 </div>
 
                 <div class="pipeline-stage stage-meeting" data-nav-trigger="leads" style="cursor:pointer;">
@@ -503,7 +511,7 @@
                     </svg>
                   </div>
                   <div class="stage-name">Meeting</div>
-                  <div class="stage-count" id="pipeMeeting">62</div>
+                  <div class="stage-count" id="pipeMeeting">0</div>
                 </div>
 
                 <div class="pipeline-stage stage-onboarded" data-nav-trigger="leads" style="cursor:pointer;">
@@ -514,7 +522,7 @@
                     </svg>
                   </div>
                   <div class="stage-name">Onboarded</div>
-                  <div class="stage-count" id="pipeOnboarded">172</div>
+                  <div class="stage-count" id="pipeOnboarded">0</div>
                 </div>
               </div>
             </div>
@@ -665,155 +673,13 @@
               </div>
 
               <div class="followup-list" id="dashboardFollowupList">
-                <!-- Row 1 -->
-                <div class="followup-row">
-                  <div class="followup-entity">
-                    <div class="avatar-circle avatar-blue">RP</div>
-                    <div class="entity-info">
-                      <div class="entity-name">Dr. Remya Prabha</div>
-                      <div class="entity-sub">Ayurveda • Trivandrum</div>
-                    </div>
-                  </div>
-                  <div class="followup-time">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/>
-                      <line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <span>Today, 11:00 AM</span>
-                  </div>
-                  <div class="followup-status">
-                    <span class="status-badge badge-interested">Interested</span>
-                  </div>
-                  <div class="followup-actions">
-                    <button class="icon-action-btn phone-btn" data-call="Dr. Remya Prabha" aria-label="Call">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                      </svg>
-                    </button>
-                    <button class="icon-action-btn wa-btn" data-wa="Dr. Remya Prabha" aria-label="WhatsApp">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2"/>
-                        <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Row 2 -->
-                <div class="followup-row">
-                  <div class="followup-entity">
-                    <div class="avatar-circle avatar-green">SC</div>
-                    <div class="entity-info">
-                      <div class="entity-name">Sanjeevani Ayurveda Clinic</div>
-                      <div class="entity-sub">Clinic • Kochi</div>
-                    </div>
-                  </div>
-                  <div class="followup-time">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/>
-                      <line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <span>Today, 3:00 PM</span>
-                  </div>
-                  <div class="followup-status">
-                    <span class="status-badge badge-contacted">Contacted</span>
-                  </div>
-                  <div class="followup-actions">
-                    <button class="icon-action-btn phone-btn" data-call="Sanjeevani Ayurveda Clinic" aria-label="Call">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                      </svg>
-                    </button>
-                    <button class="icon-action-btn wa-btn" data-wa="Sanjeevani Ayurveda Clinic" aria-label="WhatsApp">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2"/>
-                        <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Row 3 -->
-                <div class="followup-row">
-                  <div class="followup-entity">
-                    <div class="avatar-circle avatar-purple">WH</div>
-                    <div class="entity-info">
-                      <div class="entity-name">Wellness Hospital</div>
-                      <div class="entity-sub">Hospital • Kozhikode</div>
-                    </div>
-                  </div>
-                  <div class="followup-time">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/>
-                      <line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <span>Tomorrow, 10:00 AM</span>
-                  </div>
-                  <div class="followup-status">
-                    <span class="status-badge badge-meeting">Meeting</span>
-                  </div>
-                  <div class="followup-actions">
-                    <button class="icon-action-btn phone-btn" data-call="Wellness Hospital" aria-label="Call">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                      </svg>
-                    </button>
-                    <button class="icon-action-btn wa-btn" data-wa="Wellness Hospital" aria-label="WhatsApp">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2"/>
-                        <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Row 4 -->
-                <div class="followup-row">
-                  <div class="followup-entity">
-                    <div class="avatar-circle avatar-orange">DS</div>
-                    <div class="entity-info">
-                      <div class="entity-name">Dr. Suresh Kumar</div>
-                      <div class="entity-sub">Homeopathy • Kollam</div>
-                    </div>
-                  </div>
-                  <div class="followup-time">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/>
-                      <line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <span>Nov 5, 2:00 PM</span>
-                  </div>
-                  <div class="followup-status">
-                    <span class="status-badge badge-newlead">New Lead</span>
-                  </div>
-                  <div class="followup-actions">
-                    <button class="icon-action-btn phone-btn" data-call="Dr. Suresh Kumar" aria-label="Call">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                      </svg>
-                    </button>
-                    <button class="icon-action-btn wa-btn" data-wa="Dr. Suresh Kumar" aria-label="WhatsApp">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2"/>
-                        <path d="M16.56 14.33C16.31 15.03 15.1 15.61 14.52 15.69C13.98 15.77 13.3 15.8 11.02 14.86C8.18 13.68 6.36 10.79 6.22 10.6C6.08 10.41 5.07 9.08 5.07 7.7C5.07 6.32 5.79 5.65 6.06 5.36C6.31 5.09 6.62 5.02 6.82 5.02C7.01 5.02 7.2 5.02 7.37 5.03C7.55 5.04 7.79 4.96 8.02 5.52C8.27 6.12 8.85 7.53 8.92 7.67C8.99 7.82 9.04 7.99 8.94 8.18C8.85 8.37 8.79 8.48 8.65 8.65C8.5 8.81 8.35 8.99 8.22 9.13C8.08 9.28 7.93 9.44 8.09 9.72C8.26 10 8.83 10.94 9.68 11.7C10.77 12.67 11.67 12.98 11.96 13.11C12.24 13.24 12.41 13.21 12.58 13.02C12.75 12.83 13.31 12.17 13.5 11.88C13.69 11.59 13.89 11.64 14.15 11.74C14.41 11.83 15.81 12.52 16.1 12.67C16.38 12.81 16.58 12.88 16.65 13C16.72 13.13 16.81 13.63 16.56 14.33Z" fill="#16a34a"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
+                <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:13px;">Loading leads...</div>
               </div>
             </div>
 
             <!-- Recent WhatsApp Campaigns -->
             <div class="panel-card campaigns-panel">
-              <div class="panel-header">
+              <div class="panel-header campaigns-panel-header">
                 <div class="panel-title">
                   <svg class="panel-title-icon icon-green" viewBox="0 0 24 24" fill="none">
                     <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2Z" stroke="#16a34a" stroke-width="2.1"/>
@@ -821,123 +687,25 @@
                   </svg>
                   <h2>Recent WhatsApp Campaigns</h2>
                 </div>
-                <a href="#reports" class="panel-link" data-nav-trigger="reports">View Reports <span>→</span></a>
+                <div class="campaigns-header-controls">
+                  <select id="dashCampaignChartType" class="period-select wa-chart-type-select" aria-label="Select WhatsApp campaign graph type" title="Choose graph type">
+                    <option value="bar">Bar Chart</option>
+                    <option value="line">Line Graph</option>
+                    <option value="area">Area Graph</option>
+                    <option value="funnel">Funnel Chart</option>
+                  </select>
+                  <a href="#reports" class="panel-link" data-nav-trigger="reports">View Reports <span>→</span></a>
+                </div>
+              </div>
+
+              <!-- Auto-Plotted Live WhatsApp Campaign Graph -->
+              <div class="wa-dash-chart-box" id="dashboardCampaignChartBox">
+                <svg viewBox="0 0 460 185" class="wa-dash-chart-svg" id="dashboardCampaignSvg"></svg>
+                <div class="wa-dash-chart-legend" id="dashboardCampaignLegend"></div>
               </div>
 
               <div class="campaign-list" id="dashboardCampaignList">
-                <!-- Campaign 1 -->
-                <div class="campaign-row">
-                  <div class="campaign-entity">
-                    <div class="campaign-icon-circle">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M18 6L9 10H5a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h4l9 4V6z" fill="#6d28d9"/>
-                        <path d="M7 15l1 4h2.2l-.7-4" fill="#6d28d9"/>
-                        <path d="M20.5 9.5a3.5 3.5 0 0 1 0 5" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/>
-                      </svg>
-                    </div>
-                    <div class="entity-info">
-                      <div class="entity-name">Doctor Onboarding Invitation</div>
-                      <div class="entity-sub">Doctors • Oct 28, 2026</div>
-                    </div>
-                  </div>
-                  <div class="campaign-status">
-                    <span class="status-badge badge-completed">Completed</span>
-                  </div>
-                  <div class="campaign-stats">
-                    <div class="stat-col">
-                      <div class="stat-num">2,450</div>
-                      <div class="stat-lbl">Sent</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">2,210</div>
-                      <div class="stat-lbl">Delivered</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">1,735</div>
-                      <div class="stat-lbl">Read</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">318</div>
-                      <div class="stat-lbl">Replied</div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Campaign 2 -->
-                <div class="campaign-row">
-                  <div class="campaign-entity">
-                    <div class="campaign-icon-circle">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M18 6L9 10H5a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h4l9 4V6z" fill="#6d28d9"/>
-                        <path d="M7 15l1 4h2.2l-.7-4" fill="#6d28d9"/>
-                        <path d="M20.5 9.5a3.5 3.5 0 0 1 0 5" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/>
-                      </svg>
-                    </div>
-                    <div class="entity-info">
-                      <div class="entity-name">Clinic Partnership Outreach</div>
-                      <div class="entity-sub">Clinics • Oct 20, 2026</div>
-                    </div>
-                  </div>
-                  <div class="campaign-status">
-                    <span class="status-badge badge-completed">Completed</span>
-                  </div>
-                  <div class="campaign-stats">
-                    <div class="stat-col">
-                      <div class="stat-num">1,280</div>
-                      <div class="stat-lbl">Sent</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">1,138</div>
-                      <div class="stat-lbl">Delivered</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">876</div>
-                      <div class="stat-lbl">Read</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">142</div>
-                      <div class="stat-lbl">Replied</div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Campaign 3 -->
-                <div class="campaign-row">
-                  <div class="campaign-entity">
-                    <div class="campaign-icon-circle">
-                      <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M18 6L9 10H5a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h4l9 4V6z" fill="#6d28d9"/>
-                        <path d="M7 15l1 4h2.2l-.7-4" fill="#6d28d9"/>
-                        <path d="M20.5 9.5a3.5 3.5 0 0 1 0 5" stroke="#6d28d9" stroke-width="1.8" stroke-linecap="round"/>
-                      </svg>
-                    </div>
-                    <div class="entity-info">
-                      <div class="entity-name">Hospital Collaboration Drive</div>
-                      <div class="entity-sub">Hospitals • Oct 15, 2026</div>
-                    </div>
-                  </div>
-                  <div class="campaign-status">
-                    <span class="status-badge badge-completed">Completed</span>
-                  </div>
-                  <div class="campaign-stats">
-                    <div class="stat-col">
-                      <div class="stat-num">620</div>
-                      <div class="stat-lbl">Sent</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">588</div>
-                      <div class="stat-lbl">Delivered</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">436</div>
-                      <div class="stat-lbl">Read</div>
-                    </div>
-                    <div class="stat-col">
-                      <div class="stat-num">76</div>
-                      <div class="stat-lbl">Replied</div>
-                    </div>
-                  </div>
-                </div>
+                <div style="text-align:center;padding:24px 16px;color:#64748b;font-size:13px;">No WhatsApp campaigns launched yet.</div>
               </div>
             </div>
           </section>
@@ -958,7 +726,7 @@
   <div class="crm-toast" id="crmToast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="user-management.js?v=20261201g"></script>
-  <script src="script.js?v=20261201n"></script>
+  <script src="user-management.js?v=20261202d"></script>
+  <script src="script.js?v=20261203r"></script>
 </body>
 </html>
