@@ -226,11 +226,31 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
         return f"{SESSION_COOKIE_NAME}={raw_token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
 
     # ---------------- STATIC FILE SERVING ----------------
+    def is_request_authenticated(self) -> bool:
+        """Check whether the incoming HTTP request carries a valid session."""
+        if not self.get_session_token():
+            return False
+        conn = db.get_connection()
+        try:
+            user, _ = self.get_current_auth(conn)
+            return user is not None
+        finally:
+            conn.close()
+
     def serve_static(self, path: str):
         clean_path = unquote(path).lstrip("/")
-        if not clean_path:
-            clean_path = "index.html"
-        elif clean_path == "login":
+        is_html_entry = False
+        if not clean_path or clean_path == "index.html":
+            is_html_entry = True
+            clean_path = "index.html" if self.is_request_authenticated() else "login.html"
+        elif clean_path in ("login", "login.html"):
+            if self.is_request_authenticated():
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                self.end_headers()
+                return
+            is_html_entry = True
             clean_path = "login.html"
         # Prevent directory traversal and block direct access to backend/db files
         norm = os.path.normpath(os.path.join(BASE_DIR, clean_path))
@@ -252,7 +272,10 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
+        if is_html_entry:
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        else:
+            self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(data)
 
@@ -308,6 +331,10 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
                 return self.handle_list_waba_templates(conn)
             if path == "/api/whatsapp/webhook":
                 return self.handle_whatsapp_webhook_get(conn, qs)
+            if path == "/api/whatsapp/enquiries":
+                return self.handle_list_whatsapp_enquiries(conn, qs)
+            if path == "/api/whatsapp/embed.js":
+                return self.handle_whatsapp_embed_script(conn)
             self.send_json(404, {"error": "API endpoint not found."})
         except Exception as exc:
             self.send_json(500, {"error": f"Server error: {exc}"})
@@ -373,6 +400,10 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
                 return self.handle_reset_default_templates(conn)
             if path == "/api/whatsapp/webhook":
                 return self.handle_whatsapp_webhook_post(conn)
+            if path == "/api/whatsapp/enquiries/incoming":
+                return self.handle_incoming_website_whatsapp_enquiry(conn)
+            if path == "/api/whatsapp/enquiries/test":
+                return self.handle_test_website_whatsapp_enquiry(conn)
             self.send_json(404, {"error": "API endpoint not found."})
         except ValueError as ve:
             self.send_json(400, {"error": str(ve)})
@@ -432,6 +463,9 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             if re.match(r"^/api/um/users/\d+/status$", path):
                 uid = int(path.split("/")[4])
                 return self.handle_toggle_user_status(conn, uid)
+            if re.match(r"^/api/whatsapp/enquiries/\d+$", path):
+                eid = int(path.rsplit("/", 1)[1])
+                return self.handle_update_whatsapp_enquiry(conn, eid)
             self.send_json(404, {"error": "API endpoint not found."})
         except ValueError as ve:
             self.send_json(400, {"error": str(ve)})
@@ -466,11 +500,23 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             if re.match(r"^/api/settings/templates/\d+$", path):
                 tid = int(path.rsplit("/", 1)[1])
                 return self.handle_delete_waba_template(conn, tid)
+            if re.match(r"^/api/whatsapp/enquiries/\d+$", path):
+                eid = int(path.rsplit("/", 1)[1])
+                return self.handle_delete_whatsapp_enquiry(conn, eid)
             self.send_json(404, {"error": "API endpoint not found."})
         except Exception as exc:
             self.send_json(500, {"error": f"Server error: {exc}"})
         finally:
             conn.close()
+
+    def do_OPTIONS(self):
+        """Allow cross-origin preflight requests for the Website WhatsApp Enquiry embed widget."""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Auth-Token")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
 
     # ---------------- AUTH HANDLERS ----------------
     def handle_auth_status(self, conn):
@@ -1359,6 +1405,36 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             return
         if target["role_slug"] == "super_admin" and actor["role_slug"] != "super_admin":
             self.send_json(403, {"error": "Only a Super Admin can reset another Super Admin's password."})
+            return
+
+        body = self.read_json_body()
+        new_password = (body.get("new_password") or "").strip()
+        if new_password:
+            if len(new_password) < 8:
+                raise ValueError("New password must be at least 8 characters long.")
+            pw_hash, pw_salt = db.hash_password(new_password)
+            now = db.utc_now_iso()
+            with conn:
+                conn.execute(
+                    """
+                    UPDATE users
+                    SET password_hash = ?, password_salt = ?, status = CASE WHEN status = 'Pending' THEN 'Active' ELSE status END,
+                        reset_token_hash = NULL, reset_expires_at = NULL, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (pw_hash, pw_salt, now, uid),
+                )
+                db.log_activity(
+                    conn, actor["id"], actor["full_name"], "PASSWORD_RESET_BY_ADMIN", "user_management",
+                    str(uid), f"Directly reset password for {target['email']}", self.client_ip(),
+                )
+            self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "message": f"Password updated successfully for {target['full_name']}.",
+                },
+            )
             return
 
         raw_token, token_hash = db.generate_secure_token()
@@ -2274,8 +2350,12 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
                                 raw_payload=json.dumps(msg),
                             )
                         else:
+                            display_num = str((value.get("metadata") or {}).get("display_phone_number") or "")
                             db.record_processed_event(conn, wamid, "message", from_phone, "processed")
-                            db.process_inbound_whatsapp_message(conn, wamid, from_phone, sender_name, msg_type, body)
+                            db.process_inbound_whatsapp_message(
+                                conn, wamid, from_phone, sender_name, msg_type, body,
+                                source="WhatsApp Business", whatsapp_number=display_num,
+                            )
                             db.record_webhook_event(
                                 conn,
                                 event_id=wamid,
@@ -2441,6 +2521,309 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             "telemetry": telemetry,
             "recent_events": events
         })
+
+    # ---------------- WHATSAPP WEBSITE ENQUIRIES & EMBED WIDGET ----------------
+    def _get_configured_whatsapp_number(self, conn) -> str:
+        row = conn.execute("SELECT display_phone, org_phone FROM waba_settings WHERE id = 1").fetchone()
+        if not row:
+            return "+91 98470 99880"
+        return (row["display_phone"] or row["org_phone"] or "+91 98470 99880").strip()
+
+    def _serialize_whatsapp_enquiry(self, row) -> dict:
+        keys = row.keys()
+        return {
+            "id": row["id"],
+            "wamid": row["wamid"] or "",
+            "name": row["sender_name"] or row["matched_lead_name"] or "WhatsApp Visitor",
+            "phone": row["sender_phone"] or "",
+            "email": (row["email"] or "") if "email" in keys else "",
+            "partnerType": (row["partner_type"] or "Doctors") if "partner_type" in keys else "Doctors",
+            "message": row["message_body"] or "",
+            "messageType": row["message_type"] or "text",
+            "source": (row["source"] or "WhatsApp Business") if "source" in keys else "WhatsApp Business",
+            "status": (row["enquiry_status"] or "New") if "enquiry_status" in keys else "New",
+            "matchedLeadId": row["matched_lead_id"],
+            "matchedLeadName": row["matched_lead_name"] or "",
+            "leadStatus": row["lead_status_updated_to"] or "",
+            "assignedUserId": row["assigned_user_id"] if "assigned_user_id" in keys else None,
+            "assignedTo": (row["assigned_to_name"] or "") if "assigned_to_name" in keys else "",
+            "whatsappNumber": (row["whatsapp_number"] or "") if "whatsapp_number" in keys else "",
+            "createdAt": row["created_at"] or "",
+        }
+
+    def handle_list_whatsapp_enquiries(self, conn, qs: dict):
+        """Return automatically captured WhatsApp & Website enquiries for the WhatsApp side menu table."""
+        user, perms = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+
+        is_admin = self._is_admin_user(user)
+        status_filter = (qs.get("status", [""])[0] or "").strip()
+        q = (qs.get("q", [""])[0] or "").strip().lower()
+
+        where = []
+        params = []
+        if not is_admin:
+            # Salespeople see enquiries assigned to them OR unassigned inbound website/WhatsApp enquiries
+            where.append("(assigned_user_id = ? OR assigned_user_id IS NULL)")
+            params.append(user["id"])
+        if status_filter and status_filter != "All":
+            where.append("COALESCE(enquiry_status, 'New') = ?")
+            params.append(status_filter)
+        if q:
+            like = f"%{q}%"
+            where.append("(lower(COALESCE(sender_name,'')) LIKE ? OR lower(COALESCE(sender_phone,'')) LIKE ? OR lower(COALESCE(message_body,'')) LIKE ? OR lower(COALESCE(source,'')) LIKE ? OR lower(COALESCE(email,'')) LIKE ?)")
+            params.extend([like, like, like, like, like])
+
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        rows = conn.execute(
+            f"SELECT * FROM waba_inbound_messages {clause} ORDER BY id DESC LIMIT 200",
+            params,
+        ).fetchall()
+        enquiries = [self._serialize_whatsapp_enquiry(r) for r in rows]
+
+        wa_number = self._get_configured_whatsapp_number(conn)
+        host = self.headers.get("Host", "localhost:8000")
+        scheme = "https" if self.headers.get("X-Forwarded-Proto") == "https" else "http"
+        base_url = f"{scheme}://{host}"
+
+        self.send_json(200, {
+            "enquiries": enquiries,
+            "counts": {
+                "total": len(enquiries),
+                "new": sum(1 for e in enquiries if e["status"] == "New"),
+                "contacted": sum(1 for e in enquiries if e["status"] == "Contacted"),
+                "converted": sum(1 for e in enquiries if e["status"] == "Converted"),
+                "closed": sum(1 for e in enquiries if e["status"] == "Closed"),
+            },
+            "whatsapp_number": wa_number,
+            "ingest_endpoint": f"{base_url}/api/whatsapp/enquiries/incoming",
+            "webhook_endpoint": f"{base_url}/api/whatsapp/webhook",
+            "embed_script_url": f"{base_url}/api/whatsapp/embed.js",
+            "embed_snippet": f'<script src="{base_url}/api/whatsapp/embed.js" defer></script>',
+        })
+
+    def handle_incoming_website_whatsapp_enquiry(self, conn):
+        """Public CORS endpoint: automatically captures WhatsApp enquiries from an inbuilt website WhatsApp widget/button."""
+        body = self.read_json_body()
+        sender_phone = str(body.get("phone") or body.get("sender_phone") or body.get("mobile") or "").strip()
+        sender_name = str(body.get("name") or body.get("sender_name") or "").strip()
+        message_body = str(body.get("message") or body.get("enquiry") or body.get("text") or "").strip()
+        email = str(body.get("email") or "").strip()
+        partner_type = str(body.get("partner_type") or body.get("category") or "").strip()
+        source = str(body.get("source") or "Website WhatsApp").strip() or "Website WhatsApp"
+        wa_number = str(body.get("whatsapp_number") or "").strip() or self._get_configured_whatsapp_number(conn)
+
+        if not sender_phone:
+            self.send_json(400, {"error": "Phone / WhatsApp number is required."}, {"Access-Control-Allow-Origin": "*"})
+            return
+        if not message_body:
+            message_body = f"Website WhatsApp enquiry via {wa_number}"
+
+        wamid = f"web_wa_{secrets.token_hex(10)}"
+        with conn:
+            res = db.process_inbound_whatsapp_message(
+                conn,
+                wamid=wamid,
+                sender_phone=sender_phone,
+                sender_name=sender_name or f"Website Visitor ({sender_phone})",
+                message_type="website_enquiry",
+                message_body=message_body,
+                source=source,
+                partner_type=partner_type,
+                email=email,
+                whatsapp_number=wa_number,
+            )
+            db.record_webhook_event(
+                conn,
+                event_id=wamid,
+                event_type="website_enquiry",
+                sender=sender_phone,
+                recipient=wa_number,
+                message_body=message_body,
+                delivery_status="saved",
+                signature_valid=1,
+                is_duplicate=0,
+                raw_payload=json.dumps(body)[:1500],
+            )
+
+        digits = db.clean_phone_number(wa_number)
+        self.send_json(
+            201,
+            {
+                "ok": True,
+                "message": "WhatsApp enquiry saved automatically to CRM.",
+                "enquiry_id": res.get("enquiry_id"),
+                "lead_id": res.get("matched_lead_id"),
+                "whatsapp_redirect_url": f"https://wa.me/{digits}" if digits else "",
+            },
+            {"Access-Control-Allow-Origin": "*"},
+        )
+
+    def handle_test_website_whatsapp_enquiry(self, conn):
+        """Authenticated helper to simulate an incoming website WhatsApp enquiry so users can verify live table capture."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        body = self.read_json_body()
+        wa_number = self._get_configured_whatsapp_number(conn)
+        sender_name = str(body.get("name") or "Dr. Meera Krishnan").strip()
+        sender_phone = str(body.get("phone") or "+91 98470 55880").strip()
+        email = str(body.get("email") or "meera.ayurveda@gmail.com").strip()
+        partner_type = str(body.get("partner_type") or "Clinics").strip()
+        message_body = str(body.get("message") or "Hi, found your WhatsApp number on the website. We want to list our Ayurveda clinic on AyushDoc+.").strip()
+
+        wamid = f"web_wa_test_{secrets.token_hex(8)}"
+        with conn:
+            res = db.process_inbound_whatsapp_message(
+                conn,
+                wamid=wamid,
+                sender_phone=sender_phone,
+                sender_name=sender_name,
+                message_type="website_enquiry",
+                message_body=message_body,
+                source="Website WhatsApp",
+                partner_type=partner_type,
+                email=email,
+                whatsapp_number=wa_number,
+            )
+            db.log_activity(
+                conn,
+                user["id"],
+                user["full_name"],
+                "WHATSAPP_ENQUIRY_CAPTURED",
+                "campaigns",
+                str(res.get("enquiry_id") or ""),
+                f"Captured website WhatsApp enquiry from {sender_name} ({sender_phone})",
+                self.client_ip(),
+            )
+        row = conn.execute("SELECT * FROM waba_inbound_messages WHERE id = ?", (res.get("enquiry_id"),)).fetchone()
+        self.send_json(201, {
+            "ok": True,
+            "message": f"Website WhatsApp enquiry from {sender_name} saved automatically!",
+            "enquiry": self._serialize_whatsapp_enquiry(row) if row else None,
+        })
+
+    def handle_update_whatsapp_enquiry(self, conn, enquiry_id: int):
+        """Update enquiry status (New, Contacted, Converted, Closed) and sync matched CRM lead."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        row = conn.execute("SELECT * FROM waba_inbound_messages WHERE id = ?", (enquiry_id,)).fetchone()
+        if not row:
+            self.send_json(404, {"error": "Enquiry not found."})
+            return
+        body = self.read_json_body()
+        new_status = str(body.get("status") or "").strip()
+        allowed = ("New", "Contacted", "Converted", "Closed")
+        if new_status not in allowed:
+            raise ValueError(f"Invalid status. Choose from {', '.join(allowed)}.")
+        now = db.utc_now_iso()
+        with conn:
+            conn.execute(
+                "UPDATE waba_inbound_messages SET enquiry_status = ? WHERE id = ?",
+                (new_status, enquiry_id),
+            )
+            if row["matched_lead_id"]:
+                lead_map = {"Contacted": ("Contacted", "badge-contacted"), "Converted": ("Onboarded", "badge-completed")}
+                if new_status in lead_map:
+                    ls, lb = lead_map[new_status]
+                    conn.execute(
+                        "UPDATE crm_leads SET status = ?, badge = ?, updated_at = ? WHERE id = ?",
+                        (ls, lb, now, row["matched_lead_id"]),
+                    )
+            db.log_activity(
+                conn, user["id"], user["full_name"], "WHATSAPP_ENQUIRY_UPDATED", "campaigns",
+                str(enquiry_id), f"Updated WhatsApp enquiry #{enquiry_id} status to {new_status}", self.client_ip(),
+            )
+        updated = conn.execute("SELECT * FROM waba_inbound_messages WHERE id = ?", (enquiry_id,)).fetchone()
+        self.send_json(200, {"ok": True, "enquiry": self._serialize_whatsapp_enquiry(updated)})
+
+    def handle_delete_whatsapp_enquiry(self, conn, enquiry_id: int):
+        """Delete a WhatsApp enquiry row."""
+        user, _ = self.get_current_auth(conn)
+        if not user:
+            self.send_json(401, {"error": "Authentication required."})
+            return
+        row = conn.execute("SELECT id, sender_name FROM waba_inbound_messages WHERE id = ?", (enquiry_id,)).fetchone()
+        if not row:
+            self.send_json(404, {"error": "Enquiry not found."})
+            return
+        with conn:
+            conn.execute("DELETE FROM waba_inbound_messages WHERE id = ?", (enquiry_id,))
+            db.log_activity(
+                conn, user["id"], user["full_name"], "WHATSAPP_ENQUIRY_DELETED", "campaigns",
+                str(enquiry_id), f"Deleted WhatsApp enquiry #{enquiry_id} ({row['sender_name']})", self.client_ip(),
+            )
+        self.send_json(200, {"ok": True, "deleted": enquiry_id})
+
+    def handle_whatsapp_embed_script(self, conn):
+        """Serve a ready-to-embed website WhatsApp button widget using the CRM's configured WhatsApp number."""
+        wa_number = self._get_configured_whatsapp_number(conn)
+        wa_digits = db.clean_phone_number(wa_number)
+        host = self.headers.get("Host", "localhost:8000")
+        scheme = "https" if self.headers.get("X-Forwarded-Proto") == "https" else "http"
+        ingest_url = f"{scheme}://{host}/api/whatsapp/enquiries/incoming"
+
+        js_template = """(function(){
+  if (window.__ayushDocWaWidgetLoaded) return;
+  window.__ayushDocWaWidgetLoaded = true;
+  var WA_NUMBER = __WA_NUMBER__;
+  var WA_DIGITS = __WA_DIGITS__;
+  var INGEST_URL = __INGEST_URL__;
+  var wrap = document.createElement('div');
+  wrap.id = 'ayushdoc-wa-widget';
+  wrap.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:999999;font-family:system-ui,-apple-system,Segoe UI,sans-serif;';
+  wrap.innerHTML = ''
+    + '<div id="ayushWaPopup" style="display:none;width:320px;max-width:calc(100vw - 32px);background:#fff;border-radius:16px;box-shadow:0 16px 40px rgba(15,23,42,.22);border:1px solid #e2e8f0;margin-bottom:12px;overflow:hidden;">'
+    +   '<div style="background:linear-gradient(135deg,#15803d,#22c55e);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">'
+    +     '<div><div style="font-weight:700;font-size:14px;">AyushDoc+ WhatsApp Desk</div><div style="font-size:11px;opacity:.9;">' + WA_NUMBER + '</div></div>'
+    +     '<button type="button" id="ayushWaClose" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;">&times;</button>'
+    +   '</div>'
+    +   '<form id="ayushWaForm" style="padding:14px;display:flex;flex-direction:column;gap:9px;">'
+    +     '<input name="name" required placeholder="Your Name / Clinic / Hospital *" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;" />'
+    +     '<input name="phone" required placeholder="Your WhatsApp Number *" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;" />'
+    +     '<select name="partner_type" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;background:#fff;"><option value="Doctors">Doctor</option><option value="Clinics">Clinic</option><option value="Hospitals">Hospital</option></select>'
+    +     '<textarea name="message" rows="2" required placeholder="How can we help you?" style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;resize:vertical;"></textarea>'
+    +     '<button type="submit" style="padding:10px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Start WhatsApp Chat &rarr;</button>'
+    +   '</form>'
+    + '</div>'
+    + '<button type="button" id="ayushWaFab" style="height:54px;padding:0 18px;border-radius:999px;border:none;background:#16a34a;color:#fff;font-weight:700;font-size:13.5px;box-shadow:0 10px 24px rgba(22,163,74,.38);cursor:pointer;display:flex;align-items:center;gap:8px;margin-left:auto;">'
+    +   '<span>&#128172; WhatsApp Enquiry</span>'
+    + '</button>';
+  document.body.appendChild(wrap);
+  var pop = document.getElementById('ayushWaPopup');
+  document.getElementById('ayushWaFab').onclick = function(){ pop.style.display = pop.style.display === 'none' ? 'block' : 'none'; };
+  document.getElementById('ayushWaClose').onclick = function(){ pop.style.display = 'none'; };
+  document.getElementById('ayushWaForm').onsubmit = function(e){
+    e.preventDefault();
+    var fd = new FormData(e.target);
+    var payload = { name: fd.get('name'), phone: fd.get('phone'), partner_type: fd.get('partner_type'), message: fd.get('message'), source: 'Website WhatsApp', whatsapp_number: WA_NUMBER };
+    fetch(INGEST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(function(){});
+    var txt = encodeURIComponent('Hi, I am ' + payload.name + ' (' + payload.partner_type + '). ' + payload.message);
+    if (WA_DIGITS) window.open('https://wa.me/' + WA_DIGITS + '?text=' + txt, '_blank');
+    e.target.reset();
+    pop.style.display = 'none';
+  };
+})();
+"""
+        js_code = (
+            js_template
+            .replace("__WA_NUMBER__", json.dumps(wa_number))
+            .replace("__WA_DIGITS__", json.dumps(wa_digits))
+            .replace("__INGEST_URL__", json.dumps(ingest_url))
+        )
+        raw = js_code.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
 
     def _is_admin_user(self, user) -> bool:
         return bool(user and user.get("role_slug") in ("super_admin", "admin"))

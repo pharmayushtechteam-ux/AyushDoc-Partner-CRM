@@ -5,599 +5,777 @@
   <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
   <title>AyushDoc+ Partner CRM - Sign In</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
-  
-  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS v3 with Plugins -->
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <!-- Tailwind Configuration to match AyushDoc Dashboard colors -->
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              blue: '#2563eb',
-              blueHover: '#1d4ed8',
-              navy: '#0f172a',
-              green: '#22c55e',
-              greenDark: '#16a34a',
-              greenBg: '#ecfdf5',
-              surface: '#f8fafc',
-              border: '#e2e8f0',
-              inputBg: '#f8fafc'
-            }
-          },
-          fontFamily: {
-            sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-          }
-        }
-      }
-    }
-  </script>
-
-  <!-- BEGIN: Custom Styles -->
-  <style data-purpose="base-styling">
-    html, body {
-      min-height: 100vh;
-      min-height: 100dvh;
-      width: 100%;
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
 
-    body {
-      background-color: #ffffff;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    }
-
-    .full-vh {
+    html, body {
       min-height: 100vh;
       min-height: 100dvh;
+      width: 100%;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .safe-area-top {
-      padding-top: max(env(safe-area-inset-top, 0px), 12px);
+    body {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+      background: linear-gradient(135deg, #08152e 0%, #112854 36%, #0c444d 70%, #0f6b3a 100%);
     }
 
-    .safe-area-bottom {
-      padding-bottom: max(env(safe-area-inset-bottom, 0px), 14px);
+    /* Attractive AYUSH Aurora + Botanical + Network Backdrop */
+    .bg-decor {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.85) 20%, rgba(0,0,0,0.15) 85%);
+      -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.85) 20%, rgba(0,0,0,0.15) 85%);
+    }
+
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(72px);
+      opacity: 0.55;
+      will-change: transform;
+    }
+
+    .bg-orb-1 {
+      top: -120px;
+      left: -100px;
+      width: 460px;
+      height: 460px;
+      background: radial-gradient(circle, #22c55e 0%, #137a3b 45%, transparent 72%);
+      animation: driftA 14s ease-in-out infinite alternate;
+    }
+
+    .bg-orb-2 {
+      bottom: -140px;
+      right: -110px;
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 45%, transparent 72%);
+      animation: driftB 16s ease-in-out infinite alternate;
+    }
+
+    .bg-orb-3 {
+      top: 38%;
+      right: 12%;
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, #2dd4bf 0%, #0d9488 45%, transparent 72%);
+      opacity: 0.36;
+      animation: driftA 18s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes driftA {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(38px, 28px) scale(1.08); }
+    }
+
+    @keyframes driftB {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-42px, -30px) scale(1.1); }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .bg-art-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bg-float-plus {
+      animation: floatSlow 6s ease-in-out infinite;
+    }
+
+    .bg-float-plus-2 {
+      animation: floatSlow 8s ease-in-out infinite 1.5s;
+    }
+
+    .bg-wave {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 210px;
+      display: block;
+    }
+
+    /* Bold Editorial Background Typography: Ayush / Doc+ */
+    .bg-brand-words {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(24px, 5vh, 64px) clamp(24px, 5vw, 76px);
+      pointer-events: none;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .bg-word-row {
+      display: flex;
+      align-items: baseline;
+      line-height: 0.9;
+      letter-spacing: -0.04em;
+      font-weight: 800;
+      font-size: clamp(92px, 16vw, 240px);
+    }
+
+    .bg-word-ayush-row {
+      justify-content: flex-start;
+      margin-top: 2vh;
+    }
+
+    .bg-word-doc-row {
+      justify-content: flex-end;
+      margin-bottom: 3vh;
+    }
+
+    .bg-word-ayush {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(147, 197, 253, 0.14) 55%, rgba(255, 255, 255, 0.04) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.24);
+      filter: drop-shadow(0 12px 32px rgba(8, 21, 46, 0.45));
+      animation: wordGlowA 9s ease-in-out infinite alternate;
+    }
+
+    .bg-word-doc-wrap {
+      display: inline-flex;
+      align-items: flex-start;
+      position: relative;
+    }
+
+    .bg-word-doc {
+      background: linear-gradient(135deg, rgba(74, 222, 128, 0.26) 0%, rgba(45, 212, 191, 0.16) 55%, rgba(16, 185, 129, 0.05) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(74, 222, 128, 0.34);
+      filter: drop-shadow(0 12px 36px rgba(15, 107, 58, 0.45));
+      animation: wordGlowB 10s ease-in-out infinite alternate;
+    }
+
+    .bg-word-plus {
+      font-size: 0.48em;
+      font-weight: 800;
+      margin-top: -0.1em;
+      margin-left: 0.04em;
+      background: linear-gradient(135deg, rgba(134, 239, 172, 0.55) 0%, rgba(34, 197, 94, 0.22) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-stroke: 1.4px rgba(134, 239, 172, 0.50);
+      filter: drop-shadow(0 0 18px rgba(74, 222, 128, 0.35));
+    }
+
+    .bg-word-tagline {
+      position: absolute;
+      left: clamp(28px, 5.2vw, 82px);
+      bottom: clamp(26px, 4.5vh, 52px);
+      font-size: clamp(11px, 1.1vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.42em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.28);
+    }
+
+    @keyframes wordGlowA {
+      0% { transform: translateY(0px); opacity: 0.88; }
+      100% { transform: translateY(-8px); opacity: 1; }
+    }
+
+    @keyframes wordGlowB {
+      0% { transform: translateY(0px); opacity: 0.90; }
+      100% { transform: translateY(8px); opacity: 1; }
+    }
+
+    @media (max-width: 640px) {
+      .bg-word-row {
+        font-size: clamp(74px, 24vw, 120px);
+      }
+      .bg-word-tagline {
+        display: none;
+      }
+    }
+
+    .login-card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      min-height: 540px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 18px;
+      padding: 48px 34px 44px;
+      box-shadow:
+        0 28px 64px rgba(4, 12, 32, 0.45),
+        0 8px 24px rgba(16, 40, 84, 0.22);
+      overflow: hidden;
+    }
+
+    .login-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #162a56 0%, #2563eb 45%, #137a3b 78%, #22c55e 100%);
+    }
+
+    /* Exact AyushDoc+ Partner CRM Logo */
+    .brand {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .brand-logo {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      line-height: 1.05;
+      display: inline-flex;
+      align-items: flex-start;
+    }
+
+    .brand-ayush {
+      color: #162a56;
+    }
+
+    .brand-doc {
+      color: #137a3b;
+    }
+
+    .brand-plus {
+      color: #18a048;
+      font-size: 21px;
+      font-weight: 800;
+      margin-top: -4px;
+      margin-left: 1px;
+      line-height: 1;
+    }
+
+    .brand-sub {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #475569;
+      margin-top: 5px;
+      letter-spacing: 0.1px;
+    }
+
+    .brand-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #cbd5e1 20%, #cbd5e1 80%, transparent);
+      margin-top: 20px;
+    }
+
+    .login-title {
+      font-size: 21px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .login-desc {
+      font-size: 13.5px;
+      color: #64748b;
+      margin-bottom: 26px;
+    }
+
+    .alert-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-bottom: 18px;
+      border: 1px solid transparent;
+    }
+
+    .alert-box.show {
+      display: block;
+    }
+
+    .alert-box.error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .alert-box.success {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .field {
+      margin-bottom: 22px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 7px;
+    }
+
+    .field-label-row label {
+      margin-bottom: 0;
+    }
+
+    .forgot-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: #2563eb;
+      text-decoration: none;
+    }
+
+    .forgot-link:hover {
+      text-decoration: underline;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input {
+      width: 100%;
+      height: 46px;
+      padding: 0 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      background: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .input-pw {
+      padding-right: 42px;
+    }
+
+    .toggle-pw {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+
+    .toggle-pw:hover {
+      color: #0f172a;
+    }
+
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .remember-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+
+    .remember-row label {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .submit-btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 9px;
+      background: #2563eb;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .submit-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* Simple Modal for Forgot Password / Invite Activation / Initial Setup */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.45);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 22px;
+      color: #64748b;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-note {
+      font-size: 12.5px;
+      color: #64748b;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      height: 38px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 14px;
+    }
+
+    .btn-secondary:hover {
+      background: #dbeafe;
+    }
+
+    .modal-divider {
+      border: none;
+      border-top: 1px solid #e2e8f0;
+      margin: 14px 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 440px) {
+      .login-card {
+        min-height: 480px;
+        padding: 34px 22px 30px;
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
-  <style data-purpose="custom-elements">
-    .hero-brand-bg {
-      background:
-        radial-gradient(circle at 18% 18%, rgba(34, 197, 94, 0.22) 0%, transparent 45%),
-        radial-gradient(circle at 85% 82%, rgba(59, 130, 246, 0.28) 0%, transparent 50%),
-        linear-gradient(145deg, #0b1c3d 0%, #0f2a5c 52%, #113a6e 100%);
-    }
-    .glow-bg {
-      background: radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.06) 0%, rgba(34, 197, 94, 0.03) 40%, transparent 70%);
-    }
-    .toast-animate {
-      animation: slideInDown 0.25s ease-out forwards;
-    }
-    @keyframes slideInDown {
-      from { transform: translateY(-10px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-
-    /* Ultra-narrow screens & folded foldables (Galaxy Z Fold 6 344px, Pixel 9 Pro Fold 356px, Galaxy A55 360px) */
-    @media (max-width: 370px) {
-      .hero-aside {
-        padding-left: 1rem !important;
-        padding-right: 1rem !important;
-      }
-      .login-form-pad {
-        padding-left: 1rem !important;
-        padding-right: 1rem !important;
-      }
-      .login-heading {
-        font-size: 1.25rem !important;
-      }
-      .role-pill-btn {
-        padding: 0.25rem 0.5rem !important;
-        font-size: 10px !important;
-      }
-    }
-
-    /* Short laptops & Nest Hub Max (1280x800) — split-screen mode only */
-    @media (min-width: 768px) and (max-height: 760px) {
-      .hero-aside {
-        padding-top: 1.5rem !important;
-        padding-bottom: 1.5rem !important;
-      }
-      .hero-center-block {
-        padding-top: 0.5rem !important;
-        padding-bottom: 0.5rem !important;
-      }
-      .hero-cards-stack {
-        margin-top: 1rem !important;
-        gap: 0.55rem !important;
-      }
-      .hero-feature-card {
-        padding: 0.7rem 0.85rem !important;
-      }
-      .login-form-pad {
-        padding-top: 1rem !important;
-        padding-bottom: 1rem !important;
-      }
-      .login-header {
-        margin-bottom: 1rem !important;
-      }
-      .login-divider {
-        margin-top: 0.9rem !important;
-        margin-bottom: 0.9rem !important;
-      }
-      .roles-section {
-        margin-top: 1rem !important;
-        padding-top: 0.75rem !important;
-      }
-      .login-footer {
-        padding-top: 0.75rem !important;
-        padding-bottom: 0.75rem !important;
-      }
-    }
-
-    /* Very short Smart Displays (Nest Hub 1024x600) — split-screen mode only */
-    @media (min-width: 768px) and (max-height: 640px) {
-      .hero-title {
-        font-size: 1.55rem !important;
-        line-height: 1.2 !important;
-      }
-      .hero-subtitle {
-        margin-top: 0.45rem !important;
-        font-size: 0.78rem !important;
-      }
-      .hero-feature-desc {
-        display: none !important;
-      }
-      .hero-feature-card {
-        padding: 0.55rem 0.75rem !important;
-      }
-      .login-form-stack {
-        gap: 0.65rem !important;
-      }
-      .login-input {
-        padding-top: 0.55rem !important;
-        padding-bottom: 0.55rem !important;
-      }
-      .login-submit-btn {
-        height: 2.65rem !important;
-      }
-      .login-alt-btn {
-        height: 2.4rem !important;
-      }
-    }
-  </style>
-  <!-- END: Custom Styles -->
 </head>
-<body class="full-vh w-full bg-white text-slate-800 m-0 p-0 overflow-x-hidden">
+<body>
 
-  <!-- Floating Toast Message Container -->
-  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 pointer-events-none"></div>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="bg-orb bg-orb-1"></div>
+    <div class="bg-orb bg-orb-2"></div>
+    <div class="bg-orb bg-orb-3"></div>
+    <div class="bg-grid"></div>
 
-  <!-- BEGIN: Full-Screen Responsive Split Container Wrapper -->
-  <main class="w-full full-vh grid grid-cols-1 md:grid-cols-12">
+    <!-- Geometric Healthcare Network, Orbital Rings & Botanical AYUSH Leaves -->
+    <svg class="bg-art-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+      <defs>
+        <linearGradient id="ringGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#4ade80" stop-opacity="0.34" />
+          <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.06" />
+        </linearGradient>
+        <linearGradient id="ringGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.30" />
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0.06" />
+        </linearGradient>
+        <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#4ade80" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.03" />
+        </linearGradient>
+      </defs>
 
-    <!-- Brand & Feature Showcase Panel (Below Sign-In on Mobile/Foldables, Left Full-Height Split on Tablets/Desktops/Smart Displays >= 768px) -->
-    <aside class="hero-aside order-2 md:order-1 flex md:col-span-6 xl:col-span-7 hero-brand-bg text-white flex-col justify-between px-5 py-7 sm:px-8 sm:py-8 md:p-6 lg:p-9 xl:p-12 safe-area-bottom relative overflow-hidden">
-      <!-- Subtle decorative grid overlay -->
-      <div class="absolute inset-0 opacity-[0.06] pointer-events-none" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 26px 26px;"></div>
+      <!-- Concentric Orbital Rings framing center card -->
+      <circle cx="720" cy="450" r="300" stroke="url(#ringGrad1)" stroke-width="1.2" stroke-dasharray="6 10" />
+      <circle cx="720" cy="450" r="440" stroke="url(#ringGrad2)" stroke-width="1" opacity="0.65" />
+      <circle cx="720" cy="450" r="590" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
 
-      <!-- Top Brand Mark -->
-      <div class="relative z-10 w-full max-w-xl mx-auto md:max-w-none flex items-center justify-between gap-2 flex-wrap">
-        <div class="inline-flex items-center space-x-1">
-          <span class="text-2xl lg:text-2xl xl:text-3xl font-extrabold tracking-tight text-white">
-            Ayush<span class="text-blue-400">Doc</span>
-          </span>
-          <span class="text-xl lg:text-xl xl:text-2xl font-bold text-emerald-400 leading-none -mt-2.5 select-none">+</span>
-          <span class="ml-2.5 text-[10px] lg:text-[11px] uppercase tracking-widest font-bold text-blue-200/90 border-l border-white/20 pl-2.5">Partner CRM</span>
-        </div>
-        <span class="inline-flex items-center gap-1.5 text-[11px] lg:text-xs font-semibold bg-emerald-500/15 text-emerald-300 px-2.5 lg:px-3 py-1 rounded-full border border-emerald-400/30 shrink-0">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          v2.4 Live
+      <!-- Partner Network Constellation Lines & Nodes (Left Side) -->
+      <g stroke="rgba(148, 224, 184, 0.18)" stroke-width="1.2">
+        <line x1="110" y1="180" x2="270" y2="290" />
+        <line x1="270" y1="290" x2="180" y2="490" />
+        <line x1="270" y1="290" x2="410" y2="210" />
+        <line x1="180" y1="490" x2="340" y2="630" />
+        <line x1="110" y1="180" x2="310" y2="95" />
+      </g>
+      <g>
+        <circle cx="110" cy="180" r="5" fill="#4ade80" opacity="0.7" />
+        <circle cx="270" cy="290" r="7" fill="#34d399" opacity="0.55" />
+        <circle cx="270" cy="290" r="16" stroke="#4ade80" stroke-opacity="0.25" stroke-width="1.2" />
+        <circle cx="180" cy="490" r="5" fill="#60a5fa" opacity="0.65" />
+        <circle cx="410" cy="210" r="4" fill="#a7f3d0" opacity="0.6" />
+        <circle cx="340" cy="630" r="6" fill="#38bdf8" opacity="0.5" />
+        <circle cx="310" cy="95" r="4" fill="#4ade80" opacity="0.55" />
+      </g>
+
+      <!-- Partner Network Constellation Lines & Nodes (Right Side) -->
+      <g stroke="rgba(147, 197, 253, 0.18)" stroke-width="1.2">
+        <line x1="1320" y1="190" x2="1150" y2="310" />
+        <line x1="1150" y1="310" x2="1270" y2="520" />
+        <line x1="1150" y1="310" x2="1030" y2="195" />
+        <line x1="1270" y1="520" x2="1090" y2="660" />
+        <line x1="1320" y1="190" x2="1120" y2="105" />
+      </g>
+      <g>
+        <circle cx="1320" cy="190" r="5" fill="#60a5fa" opacity="0.7" />
+        <circle cx="1150" cy="310" r="7" fill="#38bdf8" opacity="0.55" />
+        <circle cx="1150" cy="310" r="16" stroke="#60a5fa" stroke-opacity="0.25" stroke-width="1.2" />
+        <circle cx="1270" cy="520" r="5" fill="#4ade80" opacity="0.65" />
+        <circle cx="1030" cy="195" r="4" fill="#93c5fd" opacity="0.6" />
+        <circle cx="1090" cy="660" r="6" fill="#34d399" opacity="0.55" />
+        <circle cx="1120" cy="105" r="4" fill="#60a5fa" opacity="0.55" />
+      </g>
+
+      <!-- Subtle Ayurvedic Leaf Accent Top-Left -->
+      <path d="M-20,260 C60,120 210,70 330,90 C280,210 170,300 -20,260 Z" fill="url(#leafGrad)" />
+      <path d="M-10,255 C110,200 220,145 322,93" stroke="rgba(167,243,208,0.22)" stroke-width="1.4" />
+
+      <!-- Subtle Ayurvedic Leaf Accent Bottom-Right -->
+      <path d="M1460,620 C1370,760 1220,820 1090,800 C1145,675 1265,580 1460,620 Z" fill="url(#leafGrad)" />
+      <path d="M1450,624 C1330,680 1215,740 1098,796" stroke="rgba(167,243,208,0.22)" stroke-width="1.4" />
+
+      <!-- Floating Healthcare '+' Marks -->
+      <g class="bg-float-plus" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round" opacity="0.45">
+        <line x1="215" y1="365" x2="215" y2="387" />
+        <line x1="204" y1="376" x2="226" y2="376" />
+      </g>
+      <g class="bg-float-plus-2" stroke="#60a5fa" stroke-width="2.6" stroke-linecap="round" opacity="0.42">
+        <line x1="1225" y1="405" x2="1225" y2="427" />
+        <line x1="1214" y1="416" x2="1236" y2="416" />
+      </g>
+      <g class="bg-float-plus-2" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity="0.35">
+        <line x1="395" y1="710" x2="395" y2="726" />
+        <line x1="387" y1="718" x2="403" y2="718" />
+      </g>
+      <g class="bg-float-plus" stroke="#4ade80" stroke-width="2" stroke-linecap="round" opacity="0.35">
+        <line x1="1045" y1="145" x2="1045" y2="161" />
+        <line x1="1037" y1="153" x2="1053" y2="153" />
+      </g>
+    </svg>
+
+    <!-- Soft Layered Glass Waves at Bottom -->
+    <svg class="bg-wave" viewBox="0 0 1440 210" preserveAspectRatio="none">
+      <path d="M0,120 C260,185 520,40 840,108 C1100,164 1290,118 1440,86 L1440,210 L0,210 Z" fill="rgba(255, 255, 255, 0.05)"></path>
+      <path d="M0,152 C340,84 680,194 1060,126 C1250,92 1365,118 1440,136 L1440,210 L0,210 Z" fill="rgba(74, 222, 128, 0.08)"></path>
+      <path d="M0,178 C380,138 760,208 1160,162 C1310,145 1390,156 1440,166 L1440,210 L0,210 Z" fill="rgba(255, 255, 255, 0.07)"></path>
+    </svg>
+
+    <!-- Stylized Oversized Brand Typography Behind Login Box -->
+    <div class="bg-brand-words">
+      <div class="bg-word-row bg-word-ayush-row">
+        <span class="bg-word-ayush">Ayush</span>
+      </div>
+      <div class="bg-word-row bg-word-doc-row">
+        <span class="bg-word-doc-wrap">
+          <span class="bg-word-doc">Doc</span><span class="bg-word-plus">+</span>
         </span>
       </div>
-
-      <!-- Center Value Proposition & Feature Cards -->
-      <div class="hero-center-block relative z-10 w-full max-w-xl mx-auto md:mx-0 my-auto pt-5 pb-2 md:py-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] lg:text-xs font-medium text-blue-100 mb-3 sm:mb-4">
-          <span>AYUSH Healthcare Partner Network</span>
-        </div>
-        <h2 class="hero-title text-2xl sm:text-3xl md:text-2xl lg:text-3xl xl:text-4xl font-extrabold tracking-tight leading-[1.18] text-white">
-          Manage doctors, clinics &amp; hospitals from one workspace.
-        </h2>
-        <p class="hero-subtitle text-xs sm:text-sm md:text-xs lg:text-sm text-blue-100/80 mt-2.5 sm:mt-3 leading-relaxed max-w-lg">
-          Streamline lead onboarding, private salesperson reporting, follow-up schedules, and verified WhatsApp Business outreach in real time.
-        </p>
-
-        <div class="hero-cards-stack mt-5 sm:mt-6 grid grid-cols-1 gap-2.5 sm:gap-3">
-          <div class="hero-feature-card flex items-start gap-3 p-3 lg:p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
-            <div class="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0 text-blue-300 font-bold text-xs lg:text-sm">01</div>
-            <div>
-              <h3 class="text-xs lg:text-sm font-bold text-white">Leads &amp; Status Pipeline</h3>
-              <p class="hero-feature-desc text-[11px] lg:text-xs text-blue-100/75 mt-0.5 leading-relaxed">Track every Doctor, Clinic, and Hospital lead across stages with inline status updates and follow-ups.</p>
-            </div>
-          </div>
-
-          <div class="hero-feature-card flex items-start gap-3 p-3 lg:p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
-            <div class="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0 text-emerald-300 font-bold text-xs lg:text-sm">02</div>
-            <div>
-              <h3 class="text-xs lg:text-sm font-bold text-white">Sales Person Reporting &amp; Privacy</h3>
-              <p class="hero-feature-desc text-[11px] lg:text-xs text-blue-100/75 mt-0.5 leading-relaxed">Dedicated salesperson workspaces with admin-controlled lead assignment, report status, and submission dates.</p>
-            </div>
-          </div>
-
-          <div class="hero-feature-card flex items-start gap-3 p-3 lg:p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
-            <div class="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0 text-sky-300 font-bold text-xs lg:text-sm">03</div>
-            <div>
-              <h3 class="text-xs lg:text-sm font-bold text-white">Verified WhatsApp Outreach</h3>
-              <p class="hero-feature-desc text-[11px] lg:text-xs text-blue-100/75 mt-0.5 leading-relaxed">Launch approved WABA templates and monitor campaign delivery and replies across your network.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bottom Compliance Strip -->
-      <div class="relative z-10 w-full max-w-xl mx-auto md:max-w-none mt-6 md:mt-0 flex items-center justify-between flex-wrap gap-2 text-[11px] lg:text-xs text-blue-200/75 border-t border-white/10 pt-4">
-        <div class="flex items-center gap-1.5 font-medium">
-          <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-          </svg>
-          <span>256-Bit SSL Encrypted &amp; HIPAA Compliant</span>
-        </div>
-        <span class="shrink-0">&copy; AyushDoc+ Partner CRM</span>
-      </div>
-    </aside>
-
-    <!-- Sign-In Workspace (Compact top-aligned on Mobile/Foldables with zero dead gap, Full-Height Right Panel on Tablets & Desktops >= 768px) -->
-    <div class="order-1 md:order-2 md:col-span-6 xl:col-span-5 md:min-h-[100dvh] bg-white flex flex-col justify-between glow-bg safe-area-top">
-
-      <!-- Main Form Content Body -->
-      <div class="login-form-pad flex-1 flex flex-col justify-start md:justify-center px-5 sm:px-8 md:px-6 lg:px-10 xl:px-16 pt-3 pb-6 sm:pt-5 sm:pb-7 md:py-8">
-        <div class="w-full max-w-[440px] mx-auto">
-
-          <!-- Mobile Brand Header Bar (inline above Sign-In form on < 768px) -->
-          <div class="flex md:hidden items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
-            <div class="inline-flex items-center space-x-1">
-              <span class="text-2xl font-extrabold tracking-tight text-slate-900">
-                Ayush<span class="text-brand-blue">Doc</span>
-              </span>
-              <span class="text-xl font-bold text-brand-green leading-none -mt-2.5 select-none">+</span>
-              <span class="ml-2 text-[10px] uppercase tracking-widest font-bold text-slate-400 border-l border-slate-200 pl-2">Partner CRM</span>
-            </div>
-            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200/70 shrink-0">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              v2.4 Live
-            </span>
-          </div>
-
-          <!-- BEGIN: BrandHeader -->
-          <header class="login-header text-left mb-5 sm:mb-6" data-purpose="brand-header">
-            <h1 class="login-heading text-[21px] sm:text-[26px] font-extrabold text-slate-900 tracking-tight">
-              Welcome to AyushDoc CRM 👋
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
-              Sign in with your work email or registered phone number to access your dashboard.
-            </p>
-          </header>
-          <!-- END: BrandHeader -->
-
-          <!-- Alert Box for Error / Success Messages -->
-          <div id="loginAlertBox" class="hidden mb-4 p-3 rounded-xl text-xs font-medium border"></div>
-
-          <!-- BEGIN: LoginFormSection -->
-          <section data-purpose="login-form">
-            <form id="ayushLoginForm" class="login-form-stack flex flex-col gap-4" novalidate>
-
-              <!-- Field: Work Email or Mobile -->
-              <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700" for="identifier">
-                  Work Email or Phone Number
-                </label>
-                <div class="relative rounded-xl shadow-sm">
-                  <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <!-- User/Identity Icon -->
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-                    </svg>
-                  </div>
-                  <input class="login-input block w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm placeholder-slate-400 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent transition-all" id="identifier" name="identifier" placeholder="name@ayushclinic.com or +91" required="" type="text" autocomplete="username"/>
-                </div>
-              </div>
-
-              <!-- Field: Password -->
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="block text-xs font-semibold text-slate-700" for="password">
-                    Password
-                  </label>
-                  <a id="forgotPasswordLink" class="text-xs font-medium text-brand-blue hover:text-brand-blueHover hover:underline transition cursor-pointer shrink-0" href="#">
-                    Forgot password?
-                  </a>
-                </div>
-                <div class="relative rounded-xl shadow-sm">
-                  <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <!-- Lock Icon -->
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-                    </svg>
-                  </div>
-                  <input class="login-input block w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm placeholder-slate-400 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent transition-all" id="password" name="password" placeholder="••••••••••••" required="" type="password" autocomplete="current-password"/>
-                  <!-- Password Toggle Button -->
-                  <button aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer" id="toggle-password" type="button">
-                    <!-- Eye Icon -->
-                    <svg class="h-4 w-4" fill="none" id="eye-icon" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-                      <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Remember Device & Security status -->
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <label class="flex items-center space-x-2 cursor-pointer">
-                  <input id="rememberMeCheck" checked="" class="w-4 h-4 rounded text-brand-blue border-slate-300 focus:ring-brand-blue focus:ring-offset-0 focus:ring-1" type="checkbox"/>
-                  <span class="text-xs text-slate-600">Keep me logged in</span>
-                </label>
-                <span class="text-[11px] font-medium text-emerald-600 flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Secure Portal
-                </span>
-              </div>
-
-              <!-- Submit Button -->
-              <div class="pt-1">
-                <button id="submitBtn" class="login-submit-btn w-full h-12 bg-brand-blue hover:bg-brand-blueHover active:scale-[0.99] text-white font-semibold rounded-xl text-sm shadow-md shadow-blue-500/25 flex items-center justify-center space-x-2 transition duration-150 ease-in-out cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed" type="submit">
-                  <span id="submitBtnText">Sign In to CRM</span>
-                  <!-- Forward Arrow Icon -->
-                  <svg id="submitBtnArrow" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path d="M13 7l5 5m0 0l-5 5m5-5H6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-                  </svg>
-                  <!-- Loading spinner (hidden by default) -->
-                  <svg id="submitBtnSpinner" class="hidden animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                  </svg>
-                </button>
-              </div>
-            </form>
-
-            <!-- Divider with label -->
-            <div class="login-divider relative my-5">
-              <div class="absolute inset-0 flex items-center">
-                <div class="w-full border-t border-slate-200"></div>
-              </div>
-              <div class="relative flex justify-center text-xs uppercase">
-                <span class="bg-white px-3 text-slate-400 font-medium tracking-wider text-[11px]">Instant Quick Access</span>
-              </div>
-            </div>
-
-            <!-- BEGIN: Alternative Login Options -->
-            <div class="grid grid-cols-2 max-[350px]:grid-cols-1 md:grid-cols-1 lg:grid-cols-2 gap-2" data-purpose="alternative-auth-options">
-              <!-- WhatsApp Login CTA Button -->
-              <button id="whatsappOtpBtn" class="login-alt-btn w-full h-11 px-2 bg-white hover:bg-emerald-50/50 active:scale-[0.99] text-emerald-700 font-medium border border-emerald-300 rounded-xl text-[11px] sm:text-xs flex items-center justify-center space-x-1.5 transition shadow-sm cursor-pointer" type="button">
-                <!-- WhatsApp Vector Icon -->
-                <svg class="w-4 h-4 fill-emerald-600 shrink-0" viewBox="0 0 24 24">
-                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.05 7.15C8.88 7.15 8.6 7.21 8.36 7.47C8.12 7.73 7.44 8.37 7.44 9.68C7.44 11 8.4 12.26 8.53 12.44C8.67 12.61 10.42 15.31 13.1 16.47C13.74 16.75 14.23 16.91 14.63 17.04C15.26 17.24 15.83 17.21 16.29 17.14C16.8 17.07 17.85 16.5 18.07 15.88C18.29 15.26 18.29 14.73 18.22 14.62C18.15 14.5 17.98 14.44 17.72 14.31C17.46 14.18 16.2 13.56 15.97 13.47C15.73 13.39 15.57 13.35 15.4 13.61C15.24 13.87 14.76 14.44 14.61 14.61C14.47 14.78 14.32 14.8 14.07 14.67C13.81 14.54 12.98 14.27 12 13.39C11.23 12.7 10.72 11.85 10.57 11.6C10.42 11.34 10.55 11.2 10.68 11.07C10.8 10.95 10.95 10.76 11.08 10.6C11.21 10.43 11.26 10.31 11.34 10.14C11.43 9.97 11.38 9.83 11.32 9.7C11.26 9.57 10.74 8.3 10.53 7.78C10.32 7.27 10.11 7.34 9.95 7.33C9.8 7.33 9.63 7.32 9.46 7.32L9.05 7.15Z"></path>
-                </svg>
-                <span class="truncate">WhatsApp OTP</span>
-              </button>
-
-              <!-- Single Sign-on Workspace -->
-              <button id="workspaceSsoBtn" class="login-alt-btn w-full h-11 px-2 bg-slate-50 hover:bg-slate-100 active:scale-[0.99] text-slate-700 font-medium border border-slate-200 rounded-xl text-[11px] sm:text-xs flex items-center justify-center space-x-1.5 transition cursor-pointer" type="button">
-                <!-- Google Workspace SVG Icon -->
-                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
-                  <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"></path>
-                  <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.34 24 12 24z" fill="#34A853"></path>
-                  <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z" fill="#FBBC05"></path>
-                  <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"></path>
-                </svg>
-                <span class="truncate">Partner Workspace</span>
-              </button>
-            </div>
-            <!-- END: Alternative Login Options -->
-
-          </section>
-          <!-- END: LoginFormSection -->
-
-          <!-- BEGIN: AuthorizedRolesHint -->
-          <div class="roles-section mt-5 pt-4 border-t border-slate-100 text-center" data-purpose="role-indicators">
-            <p class="text-[11px] text-slate-400 mb-2 font-medium">Authorized Roles &amp; Portals (Click to Auto-fill)</p>
-            <div class="flex items-center justify-center gap-1.5 flex-wrap">
-              <button type="button" id="roleBtnDoctor" class="role-pill-btn inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer" title="Auto-fill Dr. Hari (hari@gmail.com)">
-                👨‍⚕️ Doctors
-              </button>
-              <button type="button" id="roleBtnClinic" class="role-pill-btn inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer" title="Auto-fill Clinic Manager Demo">
-                🏥 Clinics
-              </button>
-              <button type="button" id="roleBtnHospital" class="role-pill-btn inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition cursor-pointer" title="Auto-fill Hospital Coordinator Demo">
-                🏢 Hospitals
-              </button>
-              <button type="button" id="roleBtnAdmin" class="role-pill-btn inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition cursor-pointer" title="Auto-fill Super Admin">
-                🛡️ Admin
-              </button>
-            </div>
-          </div>
-          <!-- END: AuthorizedRolesHint -->
-
-        </div>
-      </div>
-
-      <!-- BEGIN: SecurityFooter -->
-      <footer class="login-footer px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-center text-center" data-purpose="auth-footer">
-        <p class="text-xs text-slate-500 w-full text-center">
-          Need partner access?
-          <a id="supportContactLink" class="font-semibold text-brand-blue hover:text-brand-blueHover hover:underline transition cursor-pointer" href="#">
-            Contact AyushDoc Support
-          </a>
-        </p>
-      </footer>
-      <!-- END: SecurityFooter -->
-
-    </div>
-
-  </main>
-  <!-- END: Full-Screen Responsive Split Container Wrapper -->
-
-  <!-- Modal for WhatsApp OTP Sign-In Simulation -->
-  <div id="otpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full max-h-[92dvh] overflow-y-auto p-6 shadow-2xl border border-slate-100">
-      <div class="flex items-center space-x-2 mb-3">
-        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-          <svg class="w-4 h-4 fill-emerald-600" viewBox="0 0 24 24">
-            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.05 7.15C8.88 7.15 8.6 7.21 8.36 7.47C8.12 7.73 7.44 8.37 7.44 9.68C7.44 11 8.4 12.26 8.53 12.44C8.67 12.61 10.42 15.31 13.1 16.47C13.74 16.75 14.23 16.91 14.63 17.04C15.26 17.24 15.83 17.21 16.29 17.14C16.8 17.07 17.85 16.5 18.07 15.88C18.29 15.26 18.29 14.73 18.22 14.62C18.15 14.5 17.98 14.44 17.72 14.31C17.46 14.18 16.2 13.56 15.97 13.47C15.73 13.39 15.57 13.35 15.4 13.61C15.24 13.87 14.76 14.44 14.61 14.61C14.47 14.78 14.32 14.8 14.07 14.67C13.81 14.54 12.98 14.27 12 13.39C11.23 12.7 10.72 11.85 10.57 11.6C10.42 11.34 10.55 11.2 10.68 11.07C10.8 10.95 10.95 10.76 11.08 10.6C11.21 10.43 11.26 10.31 11.34 10.14C11.43 9.97 11.38 9.83 11.32 9.7C11.26 9.57 10.74 8.3 10.53 7.78C10.32 7.27 10.11 7.34 9.95 7.33C9.8 7.33 9.63 7.32 9.46 7.32L9.05 7.15Z"></path>
-          </svg>
-        </div>
-        <h3 class="text-sm font-bold text-slate-800">WhatsApp OTP Sign-In</h3>
-      </div>
-      <p class="text-xs text-slate-500 mb-4">Enter your registered mobile number to receive a 6-digit WhatsApp verification passcode.</p>
-      
-      <div id="otpStep1" class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Number</label>
-          <input type="tel" id="otpPhoneInput" class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="+91 98470 55112" value="+91 98470 55112" />
-        </div>
-        <div class="flex space-x-2 pt-2">
-          <button type="button" id="otpCancelBtn" class="flex-1 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200">Cancel</button>
-          <button type="button" id="otpSendCodeBtn" class="flex-1 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700">Send Code</button>
-        </div>
-      </div>
-
-      <div id="otpStep2" class="hidden space-y-3">
-        <div class="p-2.5 bg-emerald-50 text-emerald-800 rounded-xl text-xs font-medium border border-emerald-200">
-          Passcode sent via WhatsApp! <span class="font-bold underline cursor-pointer" id="otpFillCodeBtn">Auto-fill: 849201</span>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Enter 6-Digit Passcode</label>
-          <input type="text" id="otpCodeInput" maxlength="6" class="w-full px-3 py-2 text-center text-lg tracking-widest font-bold border rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="••••••" />
-        </div>
-        <div class="flex space-x-2 pt-2">
-          <button type="button" id="otpBackBtn" class="flex-1 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200">Back</button>
-          <button type="button" id="otpVerifyBtn" class="flex-1 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700">Verify &amp; Enter</button>
-        </div>
-      </div>
+      <div class="bg-word-tagline">Partner CRM</div>
     </div>
   </div>
 
-  <!-- BEGIN: Interactive Logic -->
-  <script>
-    // Utility Toast Notification
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const toast = document.createElement('div');
-      const bg = type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white';
-      toast.className = `p-3 mb-2 rounded-xl text-xs font-medium shadow-xl flex items-center justify-between toast-animate ${bg} pointer-events-auto`;
-      toast.innerHTML = `
-        <span>${message}</span>
-        <button type="button" class="ml-3 text-white/80 hover:text-white">&times;</button>
-      `;
-      toast.querySelector('button').onclick = () => toast.remove();
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.3s ease';
-        setTimeout(() => toast.remove(), 300);
-      }, 3500);
-    }
+  <main class="login-card">
+    <div class="brand">
+      <div class="brand-logo">
+        <span class="brand-ayush">Ayush</span><span class="brand-doc">Doc</span><span class="brand-plus">+</span>
+      </div>
+      <div class="brand-sub">Partner CRM</div>
+      <div class="brand-divider"></div>
+    </div>
 
-    // Display Alert inside Login Card
+    <h1 class="login-title">Sign In</h1>
+    <p class="login-desc">Enter your work email or phone number to continue.</p>
+
+    <div id="loginAlertBox" class="alert-box"></div>
+
+    <form id="ayushLoginForm" novalidate>
+      <div class="field">
+        <label for="identifier">Email or Phone Number</label>
+        <input class="input" id="identifier" name="identifier" type="text" autocomplete="username" placeholder="name@ayushdoc.in" required />
+      </div>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label for="password">Password</label>
+          <a id="forgotPasswordLink" class="forgot-link" href="#">Forgot password?</a>
+        </div>
+        <div class="input-wrap">
+          <input class="input input-pw" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+          <button type="button" id="toggle-password" class="toggle-pw" aria-label="Toggle password visibility">
+            <svg id="eye-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="remember-row">
+        <input id="rememberMeCheck" type="checkbox" checked />
+        <label for="rememberMeCheck">Keep me logged in</label>
+      </div>
+
+      <button id="submitBtn" class="submit-btn" type="submit">Sign In</button>
+    </form>
+  </main>
+
+  <!-- Modal for Password Reset / Invite Activation / Initial Setup -->
+  <div id="authFlowModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="authFlowModalTitle">Account Access</h3>
+        <button type="button" id="authFlowCloseBtn" class="modal-close">&times;</button>
+      </div>
+      <div id="authFlowAlert" class="alert-box"></div>
+      <div id="authFlowBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const idInput = document.getElementById('identifier');
+    const pwInput = document.getElementById('password');
+    const alertBox = document.getElementById('loginAlertBox');
+    const submitBtn = document.getElementById('submitBtn');
+
     function showAlert(type, message) {
-      const box = document.getElementById('loginAlertBox');
-      if (!box) return;
-      box.classList.remove('hidden', 'bg-rose-50', 'text-rose-700', 'border-rose-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
-      if (type === 'error') {
-        box.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-200');
-      } else {
-        box.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
-      }
-      box.textContent = message;
+      alertBox.className = 'alert-box show ' + (type === 'error' ? 'error' : 'success');
+      alertBox.textContent = message;
     }
 
     // Password visibility toggle
     const togglePasswordBtn = document.getElementById('toggle-password');
-    const passwordInput = document.getElementById('password');
     const eyeIcon = document.getElementById('eye-icon');
+    togglePasswordBtn?.addEventListener('click', () => {
+      const isPw = pwInput.type === 'password';
+      pwInput.type = isPw ? 'text' : 'password';
+      eyeIcon.innerHTML = isPw
+        ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />'
+        : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />';
+    });
 
-    if (togglePasswordBtn && passwordInput && eyeIcon) {
-      togglePasswordBtn.addEventListener('click', () => {
-        const isPassword = passwordInput.getAttribute('type') === 'password';
-        passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
-        
-        if (isPassword) {
-          eyeIcon.innerHTML = `
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-          `;
-        } else {
-          eyeIcon.innerHTML = `
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-          `;
-        }
-      });
-    }
-
-    // Pre-fill remembered email or mobile if available
     const savedIdentifier = localStorage.getItem('ayush_crm_remembered_email');
-    if (savedIdentifier) {
-      document.getElementById('identifier').value = savedIdentifier;
-    }
+    if (savedIdentifier) idInput.value = savedIdentifier;
 
-    // Role Buttons Quick-Fill handlers
-    const idInput = document.getElementById('identifier');
-    const pwInput = document.getElementById('password');
-
-    document.getElementById('roleBtnDoctor')?.addEventListener('click', () => {
-      idInput.value = 'hari@gmail.com';
-      pwInput.value = 'admin123';
-      showToast('Loaded Dr. Hari (Doctor & Accounts Partner)', 'info');
-      pwInput.focus();
-    });
-
-    document.getElementById('roleBtnClinic')?.addEventListener('click', () => {
-      idInput.value = 'hari@gmail.com';
-      pwInput.value = 'admin123';
-      showToast('Loaded Sanjeevani Clinic Partner credentials', 'info');
-      pwInput.focus();
-    });
-
-    document.getElementById('roleBtnHospital')?.addEventListener('click', () => {
-      idInput.value = 'john@example.com';
-      pwInput.value = 'Admin@123';
-      showToast('Loaded Multi-Specialty Hospital Director demo', 'info');
-      pwInput.focus();
-    });
-
-    document.getElementById('roleBtnAdmin')?.addEventListener('click', () => {
-      idInput.value = 'pharmayushtechteam@gmail.com';
-      pwInput.value = 'Admin@123';
-      showToast('Loaded Super Admin (pharmayushtechteam@gmail.com)', 'info');
-      pwInput.focus();
-    });
-
-    // Form Submission: API Call to /api/auth/login
-    const loginForm = document.getElementById('ayushLoginForm');
-    const submitBtn = document.getElementById('submitBtn');
-    const submitBtnText = document.getElementById('submitBtnText');
-    const submitBtnArrow = document.getElementById('submitBtnArrow');
-    const submitBtnSpinner = document.getElementById('submitBtnSpinner');
-
-    loginForm.addEventListener('submit', async (e) => {
+    document.getElementById('ayushLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const identifier = idInput.value.trim();
       const password = pwInput.value;
       const remember = document.getElementById('rememberMeCheck').checked;
 
       if (!identifier) {
-        showAlert('error', 'Please enter your work email address or phone number.');
+        showAlert('error', 'Please enter your email address or phone number.');
         idInput.focus();
         return;
       }
@@ -607,26 +785,19 @@
         return;
       }
 
-      // UI Loading state
       submitBtn.disabled = true;
-      submitBtnText.textContent = 'Signing in...';
-      submitBtnArrow.classList.add('hidden');
-      submitBtnSpinner.classList.remove('hidden');
+      submitBtn.textContent = 'Signing in...';
 
       try {
         const resp = await fetch('/api/auth/login', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier, email: identifier, password })
         });
-
         const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Invalid credentials.');
 
-        if (!resp.ok) {
-          throw new Error(data.error || 'Authentication failed. Please verify credentials.');
-        }
-
-        // Store session and user data
         if (data.token) {
           localStorage.setItem('ayush_crm_token', data.token);
           sessionStorage.setItem('ayush_crm_token', data.token);
@@ -635,112 +806,231 @@
           localStorage.setItem('ayush_crm_user', JSON.stringify(data.user));
           sessionStorage.setItem('ayush_crm_user', JSON.stringify(data.user));
         }
-
         if (remember) {
           localStorage.setItem('ayush_crm_remembered_email', identifier);
         } else {
           localStorage.removeItem('ayush_crm_remembered_email');
         }
 
-        showAlert('success', `Welcome back, ${data.user?.full_name || 'Partner'}! Redirecting to CRM...`);
-        showToast('Login successful! Loading AyushDoc+ Dashboard...', 'success');
-
-        setTimeout(() => {
-          window.location.href = '/#dashboard';
-        }, 700);
-
+        showAlert('success', 'Signed in successfully. Redirecting...');
+        setTimeout(() => window.location.replace('/'), 300);
       } catch (err) {
         showAlert('error', err.message);
-        showToast(err.message, 'error');
         submitBtn.disabled = false;
-        submitBtnText.textContent = 'Sign In to CRM';
-        submitBtnArrow.classList.remove('hidden');
-        submitBtnSpinner.classList.add('hidden');
+        submitBtn.textContent = 'Sign In';
       }
     });
 
-    // Single Sign-On Simulation (Workspace Account)
-    document.getElementById('workspaceSsoBtn')?.addEventListener('click', async () => {
-      idInput.value = 'john@example.com';
-      pwInput.value = 'Admin@123';
-      showToast('Authenticated via Partner Workspace SSO! Redirecting...', 'success');
-      loginForm.dispatchEvent(new Event('submit'));
-    });
+    // Forgot Password / Invite Activation / Initial Super Admin Setup Modal
+    const authFlowModal = document.getElementById('authFlowModal');
+    const authFlowTitle = document.getElementById('authFlowModalTitle');
+    const authFlowAlert = document.getElementById('authFlowAlert');
+    const authFlowBody = document.getElementById('authFlowBody');
 
-    // WhatsApp OTP Modal Interactivity
-    const otpModal = document.getElementById('otpModal');
-    const whatsappOtpBtn = document.getElementById('whatsappOtpBtn');
-    const otpCancelBtn = document.getElementById('otpCancelBtn');
-    const otpSendCodeBtn = document.getElementById('otpSendCodeBtn');
-    const otpStep1 = document.getElementById('otpStep1');
-    const otpStep2 = document.getElementById('otpStep2');
-    const otpBackBtn = document.getElementById('otpBackBtn');
-    const otpVerifyBtn = document.getElementById('otpVerifyBtn');
-    const otpCodeInput = document.getElementById('otpCodeInput');
-    const otpFillCodeBtn = document.getElementById('otpFillCodeBtn');
-
-    whatsappOtpBtn?.addEventListener('click', () => {
-      otpModal.classList.remove('hidden');
-      otpStep1.classList.remove('hidden');
-      otpStep2.classList.add('hidden');
-    });
-
-    otpCancelBtn?.addEventListener('click', () => {
-      otpModal.classList.add('hidden');
-    });
-
-    otpSendCodeBtn?.addEventListener('click', () => {
-      const phone = document.getElementById('otpPhoneInput').value.trim();
-      if (!phone) {
-        showToast('Please enter your WhatsApp phone number', 'error');
-        return;
+    function closeAuthFlowModal() {
+      authFlowModal.classList.remove('open');
+      authFlowAlert.className = 'alert-box';
+      if (window.location.hash.startsWith('#reset-password') || window.location.hash.startsWith('#activate')) {
+        history.replaceState(null, '', '/');
       }
-      otpStep1.classList.add('hidden');
-      otpStep2.classList.remove('hidden');
-      otpCodeInput.value = '';
-      otpCodeInput.focus();
-      showToast(`Verification passcode sent to WhatsApp (${phone})!`, 'success');
-    });
+    }
+    document.getElementById('authFlowCloseBtn').addEventListener('click', closeAuthFlowModal);
 
-    otpFillCodeBtn?.addEventListener('click', () => {
-      otpCodeInput.value = '849201';
-      otpCodeInput.focus();
-    });
+    function showAuthFlowAlert(type, msg) {
+      authFlowAlert.className = 'alert-box show ' + (type === 'error' ? 'error' : 'success');
+      authFlowAlert.textContent = msg;
+    }
 
-    otpBackBtn?.addEventListener('click', () => {
-      otpStep2.classList.add('hidden');
-      otpStep1.classList.remove('hidden');
-    });
+    function openResetPasswordModal(prefillToken = '') {
+      const prefillEmail = (idInput.value.trim() || '').includes('@') ? idInput.value.trim() : '';
+      authFlowTitle.textContent = 'Reset Password';
+      authFlowAlert.className = 'alert-box';
+      authFlowBody.innerHTML = `
+        <form id="standaloneRequestResetForm">
+          <p class="modal-note">Enter your email to generate a reset token, or enter an existing token below.</p>
+          <div class="field">
+            <label>Work Email</label>
+            <input type="email" name="email" value="${prefillEmail.replace(/"/g, '&quot;')}" required class="input" placeholder="name@ayushdoc.in" />
+          </div>
+          <button type="submit" class="btn-secondary">Generate Reset Token</button>
+        </form>
+        <hr class="modal-divider" />
+        <form id="standaloneResetPwForm">
+          <div class="field">
+            <label>Reset Token</label>
+            <input type="text" name="token" id="standaloneResetTokenInput" value="${prefillToken.replace(/"/g, '&quot;')}" required class="input" placeholder="Paste reset token" />
+          </div>
+          <div class="field">
+            <label>New Password (min 8 chars)</label>
+            <input type="password" name="new_password" minlength="8" required class="input" placeholder="Enter new password" />
+          </div>
+          <button type="submit" class="submit-btn">Update Password</button>
+        </form>
+      `;
+      authFlowModal.classList.add('open');
 
-    otpVerifyBtn?.addEventListener('click', async () => {
-      const code = otpCodeInput.value.trim();
-      if (code !== '849201' && code.length < 4) {
-        showToast('Invalid passcode. Use demo passcode: 849201', 'error');
-        return;
-      }
-      otpModal.classList.add('hidden');
-      idInput.value = 'hari@gmail.com';
-      pwInput.value = 'admin123';
-      showToast('WhatsApp OTP Verified! Signing in as Hari...', 'success');
-      loginForm.dispatchEvent(new Event('submit'));
-    });
+      document.getElementById('standaloneRequestResetForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target);
+        try {
+          const r = await fetch('/api/auth/request-reset', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: fd.get('email') })
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'Could not generate reset token.');
+          if (d.reset_token) document.getElementById('standaloneResetTokenInput').value = d.reset_token;
+          showAuthFlowAlert('success', d.message || 'Reset token generated.');
+        } catch (err) {
+          showAuthFlowAlert('error', err.message);
+        }
+      });
 
-    // Support & Forgot Password Links
-    document.getElementById('forgotPasswordLink')?.addEventListener('click', (e) => {
+      document.getElementById('standaloneResetPwForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target);
+        try {
+          const r = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: fd.get('token'), new_password: fd.get('new_password') })
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'Password reset failed.');
+          if (d.email) idInput.value = d.email;
+          showAlert('success', d.message || 'Password updated. You can now sign in.');
+          closeAuthFlowModal();
+        } catch (err) {
+          showAuthFlowAlert('error', err.message);
+        }
+      });
+    }
+
+    function openActivateAccountModal(prefillToken = '') {
+      authFlowTitle.textContent = 'Activate Account';
+      authFlowAlert.className = 'alert-box';
+      authFlowBody.innerHTML = `
+        <form id="standaloneActivateForm">
+          <p class="modal-note">Enter your invite token and set a password to activate your account.</p>
+          <div class="field">
+            <label>Invite Token</label>
+            <input type="text" name="token" value="${prefillToken.replace(/"/g, '&quot;')}" required class="input" placeholder="Paste invite token" />
+          </div>
+          <div class="field">
+            <label>Password (min 8 chars)</label>
+            <input type="password" name="password" minlength="8" required class="input" placeholder="Create password" />
+          </div>
+          <button type="submit" class="submit-btn">Activate Account</button>
+        </form>
+      `;
+      authFlowModal.classList.add('open');
+
+      document.getElementById('standaloneActivateForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target);
+        try {
+          const r = await fetch('/api/auth/activate', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: fd.get('token'), password: fd.get('password') })
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'Activation failed.');
+          if (d.email) idInput.value = d.email;
+          showAlert('success', d.message || 'Account activated. You can now sign in.');
+          closeAuthFlowModal();
+        } catch (err) {
+          showAuthFlowAlert('error', err.message);
+        }
+      });
+    }
+
+    function openInitialSetupModal() {
+      authFlowTitle.textContent = 'Initial Super Admin Setup';
+      authFlowAlert.className = 'alert-box';
+      authFlowBody.innerHTML = `
+        <form id="standaloneSetupForm">
+          <p class="modal-note">Create your first Super Admin account to initialize the CRM.</p>
+          <div class="field">
+            <label>Full Name *</label>
+            <input type="text" name="full_name" required class="input" placeholder="e.g. Rajesh Nair" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Email *</label>
+              <input type="email" name="email" required class="input" placeholder="admin@ayushdoc.in" />
+            </div>
+            <div class="field">
+              <label>Employee ID *</label>
+              <input type="text" name="employee_id" value="EMP-001" required class="input" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Mobile</label>
+              <input type="text" name="mobile" class="input" placeholder="+91 98470 00000" />
+            </div>
+            <div class="field">
+              <label>Password (min 8) *</label>
+              <input type="password" name="password" minlength="8" required class="input" placeholder="••••••••" />
+            </div>
+          </div>
+          <button type="submit" class="submit-btn">Create Super Admin &amp; Sign In</button>
+        </form>
+      `;
+      authFlowModal.classList.add('open');
+
+      document.getElementById('standaloneSetupForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target);
+        try {
+          const r = await fetch('/api/auth/setup', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.fromEntries(fd.entries()))
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'Setup failed.');
+          window.location.replace('/');
+        } catch (err) {
+          showAuthFlowAlert('error', err.message);
+        }
+      });
+    }
+
+    document.getElementById('forgotPasswordLink').addEventListener('click', (e) => {
       e.preventDefault();
-      const enteredId = idInput?.value?.trim() || '';
-      if (enteredId && enteredId.includes('@')) {
-        localStorage.setItem('ayush_crm_prefill_email', enteredId);
-      }
-      window.location.href = '/#reset-password';
+      openResetPasswordModal('');
     });
 
-    document.getElementById('supportContactLink')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      showToast('AyushDoc+ Support: support@ayushdoc.in | WhatsApp Helpline: +91 98470 11223', 'info');
-    });
+    (async function initLoginPageState() {
+      try {
+        const res = await fetch('/api/auth/status', { credentials: 'same-origin' });
+        const status = await res.json();
+        if (status?.authenticated && status?.user) {
+          window.location.replace('/');
+          return;
+        }
+        if (status?.needs_setup) {
+          openInitialSetupModal();
+          return;
+        }
+      } catch (_) {}
+
+      const h = window.location.hash || '';
+      if (h.startsWith('#reset-password')) {
+        const tok = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '').get('token') || '';
+        openResetPasswordModal(tok);
+      } else if (h.startsWith('#activate')) {
+        const tok = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '').get('token') || '';
+        openActivateAccountModal(tok);
+      }
+    })();
   </script>
-  <!-- END: Interactive Logic -->
-
 </body>
 </html>

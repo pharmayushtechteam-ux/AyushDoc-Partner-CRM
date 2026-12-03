@@ -716,15 +716,17 @@
 
   async function handleSignOut() {
     try {
+      localStorage.removeItem('ayush_crm_token');
+      sessionStorage.removeItem('ayush_crm_token');
+      localStorage.removeItem('ayush_crm_user');
+      sessionStorage.removeItem('ayush_crm_user');
       await api('/api/auth/logout', { method: 'POST', body: '{}' });
       umState.toastFn('Signed out successfully.');
       umState.lastInviteLink = null;
-      await refreshAuthStatus();
-      if (umState.container && (umState.viewMode === 'um' || umState.viewMode === 'team')) {
-        await rerenderActiveContainer();
-      }
     } catch (err) {
       umState.toastFn(err.message);
+    } finally {
+      window.location.replace('/');
     }
   }
 
@@ -830,7 +832,7 @@
                           <button type="button" class="action-pill-btn ${u.status === 'Active' ? '' : 'pill-green'}" data-um-toggle="${u.id}" data-next-status="${u.status === 'Active' ? 'Inactive' : 'Active'}">
                             ${u.status === 'Active' ? 'Deactivate' : 'Activate'}
                           </button>
-                          <button type="button" class="action-pill-btn" data-um-reset-pw="${u.id}" title="Generate password reset link">Reset PW</button>
+                          <button type="button" class="action-pill-btn" data-um-reset-pw="${u.id}" title="Reset user password">Reset PW</button>
                         ` : ''}
                         ${can('user_management', 'delete') ? `
                           <button type="button" class="action-pill-btn pill-red" data-um-delete="${u.id}" data-um-name="${esc(u.full_name)}" title="${u.id === umState.user.id ? 'Current signed-in account' : 'Delete user'}">Delete</button>
@@ -965,18 +967,73 @@
       });
     });
 
-    bodyEl.querySelectorAll('[data-um-reset-pw]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const uid = Number(btn.getAttribute('data-um-reset-pw'));
+    function openDirectResetPasswordModal(u) {
+      if (!u) return;
+      openModal(`
+        <div class="modal-header">
+          <h3>Reset Password</h3>
+          <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+          <div style="font-size:13.5px;font-weight:700;color:#0f2547;">${esc(u.full_name)}</div>
+          <div class="entity-sub">${esc(u.email)} • ${esc(u.role_name || 'Staff')}</div>
+        </div>
+        <div id="umDirectResetAlert"></div>
+        <form id="umDirectResetForm">
+          <div class="form-group">
+            <label>New Password (min 8 chars) *</label>
+            <input type="password" name="new_password" id="umDirectNewPw" minlength="8" required placeholder="Enter new password" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label>Confirm New Password *</label>
+            <input type="password" name="confirm_password" id="umDirectConfirmPw" minlength="8" required placeholder="Re-enter new password" autocomplete="new-password" />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="umDirectResetSubmitBtn">Update Password</button>
+          </div>
+        </form>
+      `, false);
+
+      document.getElementById('umDirectResetForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const alertEl = document.getElementById('umDirectResetAlert');
+        const submitBtn = document.getElementById('umDirectResetSubmitBtn');
+        const pw1 = document.getElementById('umDirectNewPw')?.value || '';
+        const pw2 = document.getElementById('umDirectConfirmPw')?.value || '';
+
+        if (pw1.length < 8) {
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">Password must be at least 8 characters.</div>`;
+          return;
+        }
+        if (pw1 !== pw2) {
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">Passwords do not match.</div>`;
+          return;
+        }
+
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Updating...'; }
         try {
-          const out = await api(`/api/um/users/${uid}/reset-password`, { method: 'POST', body: '{}' });
-          umState.lastInviteLink = out.reset_link;
-          umState.lastInviteNote = `${out.message} ${out.email_note || ''}`;
-          umState.toastFn(out.message);
+          const out = await api(`/api/um/users/${u.id}/reset-password`, {
+            method: 'POST',
+            body: JSON.stringify({ new_password: pw1 }),
+          });
+          umState.lastInviteLink = null;
+          umState.lastInviteNote = '';
+          closeModal();
+          umState.toastFn(out.message || `Password updated for ${u.full_name}.`);
           await rerenderActiveContainer();
         } catch (err) {
-          umState.toastFn(err.message);
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Update Password'; }
         }
+      });
+    }
+
+    bodyEl.querySelectorAll('[data-um-reset-pw]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = Number(btn.getAttribute('data-um-reset-pw'));
+        const u = res.items.find(x => x.id === uid);
+        if (u) openDirectResetPasswordModal(u);
       });
     });
 
@@ -1128,7 +1185,7 @@
         </div>
         ${isEdit ? `
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <button type="button" class="action-pill-btn" id="umGenResetLinkBtn">🔑 Generate Password Reset Link</button>
+            <button type="button" class="action-pill-btn" id="umGenResetLinkBtn">🔑 Reset Password</button>
             ${u.status === 'Pending' ? `<button type="button" class="action-pill-btn pill-amber" id="umResendInviteModalBtn">🔗 Generate Activation Invite Link</button>` : ''}
           </div>
         ` : ''}
@@ -1147,17 +1204,60 @@
       reader.readAsDataURL(f);
     });
 
-    document.getElementById('umGenResetLinkBtn')?.addEventListener('click', async () => {
-      try {
-        const res = await api(`/api/um/users/${u.id}/reset-password`, { method: 'POST', body: '{}' });
-        umState.lastInviteLink = res.reset_link;
-        umState.lastInviteNote = `${res.message} ${res.email_note || ''}`;
-        closeModal();
-        umState.toastFn(res.message);
-        await rerenderActiveContainer();
-      } catch (err) {
-        document.getElementById('umUserFormAlert').innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
-      }
+    document.getElementById('umGenResetLinkBtn')?.addEventListener('click', () => {
+      openModal(`
+        <div class="modal-header">
+          <h3>Reset Password</h3>
+          <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+          <div style="font-size:13.5px;font-weight:700;color:#0f2547;">${esc(u.full_name)}</div>
+          <div class="entity-sub">${esc(u.email)}</div>
+        </div>
+        <div id="umEditResetAlert"></div>
+        <form id="umEditResetForm">
+          <div class="form-group">
+            <label>New Password (min 8 chars) *</label>
+            <input type="password" id="umEditNewPw" minlength="8" required placeholder="Enter new password" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label>Confirm New Password *</label>
+            <input type="password" id="umEditConfirmPw" minlength="8" required placeholder="Re-enter new password" autocomplete="new-password" />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Update Password</button>
+          </div>
+        </form>
+      `, false);
+
+      document.getElementById('umEditResetForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const alertEl = document.getElementById('umEditResetAlert');
+        const pw1 = document.getElementById('umEditNewPw')?.value || '';
+        const pw2 = document.getElementById('umEditConfirmPw')?.value || '';
+        if (pw1.length < 8) {
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">Password must be at least 8 characters.</div>`;
+          return;
+        }
+        if (pw1 !== pw2) {
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">Passwords do not match.</div>`;
+          return;
+        }
+        try {
+          const res = await api(`/api/um/users/${u.id}/reset-password`, {
+            method: 'POST',
+            body: JSON.stringify({ new_password: pw1 }),
+          });
+          umState.lastInviteLink = null;
+          umState.lastInviteNote = '';
+          closeModal();
+          umState.toastFn(res.message || 'Password updated successfully.');
+          await rerenderActiveContainer();
+        } catch (err) {
+          alertEl.innerHTML = `<div class="um-alert um-alert-error">${esc(err.message)}</div>`;
+        }
+      });
     });
 
     document.getElementById('umResendInviteModalBtn')?.addEventListener('click', async () => {
@@ -2119,9 +2219,9 @@
                     <td>${esc(u.reporting_manager_name || '—')}</td>
                     <td>${statusBadge(u.status)}</td>
                     <td class="td-action">
-                      <div class="followup-actions" style="gap:5px;flex-wrap:wrap;">
-                        ${can('user_management', 'edit') ? `<button type="button" class="action-pill-btn pill-blue" data-tm-edit="${u.id}">Edit / Role</button>` : ''}
-                        <button type="button" class="action-pill-btn" data-tm-profile="${u.id}">Profile</button>
+                      <div style="display:flex;flex-direction:column;align-items:stretch;gap:6px;width:108px;">
+                        ${can('user_management', 'edit') ? `<button type="button" class="action-pill-btn pill-blue" data-tm-edit="${u.id}" style="width:100%;justify-content:center;">Edit / Role</button>` : ''}
+                        <button type="button" class="action-pill-btn" data-tm-profile="${u.id}" style="width:100%;justify-content:center;">Profile</button>
                       </div>
                     </td>
                   </tr>
@@ -2145,72 +2245,36 @@
         `}
       </div>
 
-      <div class="um-split-2">
-        <div class="panel-card">
-          <div class="panel-header">
-            <div class="panel-title"><h2>Roles &amp; Access Control (${umState.roles.length})</h2></div>
-            ${can('user_management', 'create') ? `<button type="button" class="btn btn-outline" id="tmCreateRoleBtn">+ Create Role</button>` : ''}
-          </div>
-          <div class="table-no-scroll table-compact">
-            <table class="data-table">
-              <thead><tr><th>Role</th><th>Members</th><th>Permissions</th><th>Actions</th></tr></thead>
-              <tbody>
-                ${umState.roles.map(r => {
-                  const counts = countRolePermissions(r.permissions);
-                  return `
-                  <tr>
-                    <td class="td-primary"><strong>${esc(r.name)}</strong><div class="entity-sub">${r.is_system ? 'System Role' : 'Custom Role'}</div></td>
-                    <td><strong>${r.user_count}</strong></td>
-                    <td><span class="status-badge badge-onboarded">${counts.modulesWithView}/${umState.modules.length} modules</span></td>
-                    <td>
-                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                        ${can('user_management', 'edit') && r.slug !== 'super_admin'
-                          ? `<button type="button" class="action-pill-btn" data-tm-role-edit="${r.id}">Configure</button>`
-                          : `<span class="entity-sub">${r.slug === 'super_admin' ? 'Full Access' : 'Read Only'}</span>`}
-                        ${!r.is_system && can('user_management', 'delete')
-                          ? `<button type="button" class="action-pill-btn pill-red" data-tm-role-delete="${r.id}" data-tm-role-name="${esc(r.name)}">Delete</button>`
-                          : ''}
-                      </div>
-                    </td>
-                  </tr>
-                `; }).join('')}
-              </tbody>
-            </table>
-          </div>
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-title"><h2>Roles &amp; Access Control (${umState.roles.length})</h2></div>
+          ${can('user_management', 'create') ? `<button type="button" class="btn btn-outline" id="tmCreateRoleBtn">+ Create Role</button>` : ''}
         </div>
-
-        <div class="panel-card">
-          <div class="panel-header">
-            <div class="panel-title"><h2>Departments (${umState.departments.length}) &amp; Teams (${umState.teams.length})</h2></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${can('user_management', 'create') ? `<button type="button" class="btn btn-outline" id="tmAddDeptBtn">+ Dept</button>` : ''}
-              ${can('user_management', 'create') ? `<button type="button" class="btn btn-outline" id="tmAddTeamBtn">+ Team</button>` : ''}
-            </div>
-          </div>
-          ${umState.departments.length === 0 && umState.teams.length === 0 ? `
-            <div class="um-empty-state"><p>No departments or teams created yet. Click + Dept or + Team to organize your CRM staff.</p></div>
-          ` : `
-            <div class="ledger-list" style="max-height:320px;">
-              ${umState.departments.map(dep => `
-                <div class="ledger-item">
-                  <div>
-                    <strong>🏢 ${esc(dep.name)}</strong> <span class="template-code">${esc(dep.code)}</span>
-                    <div class="entity-sub">Head: ${esc(dep.head_name || 'Unassigned')} • <strong>${dep.employee_count}</strong> employees</div>
-                  </div>
-                  ${can('user_management', 'edit') ? `<button type="button" class="action-pill-btn" data-tm-dept-edit="${dep.id}">Edit</button>` : ''}
-                </div>
-              `).join('')}
-              ${umState.teams.map(t => `
-                <div class="ledger-item">
-                  <div>
-                    <strong>👥 ${esc(t.name)}</strong>
-                    <div class="entity-sub">${esc(t.department_name || 'General')} • Lead: ${esc(t.manager_name || 'Unassigned')} • <strong>${t.member_count}</strong> members</div>
-                  </div>
-                  ${can('user_management', 'edit') ? `<button type="button" class="action-pill-btn" data-tm-team-edit="${t.id}">Edit</button>` : ''}
-                </div>
-              `).join('')}
-            </div>
-          `}
+        <div class="table-no-scroll table-compact">
+          <table class="data-table">
+            <thead><tr><th>Role</th><th>Members</th><th>Permissions</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${umState.roles.map(r => {
+                const counts = countRolePermissions(r.permissions);
+                return `
+                <tr>
+                  <td class="td-primary"><strong>${esc(r.name)}</strong><div class="entity-sub">${r.is_system ? 'System Role' : 'Custom Role'}</div></td>
+                  <td><strong>${r.user_count}</strong></td>
+                  <td><span class="status-badge badge-onboarded">${counts.modulesWithView}/${umState.modules.length} modules</span></td>
+                  <td>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                      ${can('user_management', 'edit') && r.slug !== 'super_admin'
+                        ? `<button type="button" class="action-pill-btn" data-tm-role-edit="${r.id}">Configure</button>`
+                        : `<span class="entity-sub">${r.slug === 'super_admin' ? 'Full Access' : 'Read Only'}</span>`}
+                      ${!r.is_system && can('user_management', 'delete')
+                        ? `<button type="button" class="action-pill-btn pill-red" data-tm-role-delete="${r.id}" data-tm-role-name="${esc(r.name)}">Delete</button>`
+                        : ''}
+                    </div>
+                  </td>
+                </tr>
+              `; }).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
@@ -2367,7 +2431,7 @@
   ];
 
   function canViewPage(viewKey) {
-    if (!viewKey || viewKey === 'login' || viewKey === 'signout') return true;
+    if (!viewKey || viewKey === 'signout') return true;
     if (!umState.authenticated || !umState.user) return true;
     if (umState.user.role_slug === 'super_admin') return true;
     if (viewKey === 'leads-upload' && umState.user.role_slug !== 'admin') return false;
@@ -2383,7 +2447,7 @@
     for (const v of VIEW_ORDER) {
       if (canViewPage(v)) return v;
     }
-    return 'login';
+    return 'dashboard';
   }
 
   window.AyushUserManagement = {
@@ -2422,7 +2486,7 @@
     },
     checkViewAccess(viewKey, containerEl) {
       if (!umState.authenticated || !umState.user) return true;
-      if (viewKey === 'login' || viewKey === 'signout') return true;
+      if (viewKey === 'signout') return true;
       if (viewKey === 'user-management') {
         const hashAction = parseHashAction();
         if (hashAction || umState.activeTab === 'profile') return true;
