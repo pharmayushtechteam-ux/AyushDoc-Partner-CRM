@@ -85,8 +85,10 @@ AyushDoc-Partner-CRM/
    - **CRM Dashboard:** `http://127.0.0.1:8000/` (or `http://localhost:8000/`)
    - **Sign-In Page:** `http://localhost:8000/login`
 
-4. **First-Time Setup:**
-   - On a fresh database (`crm.db` is created automatically on first run), initialize your **Super Admin** account via the Sign-In / Setup Admin screen, then create sales accounts, configure role permissions, and upload & assign lead sheets.
+4. **First-Time Setup & Environment-Based Admin Credentials:**
+   - On a fresh database (`crm.db` is created automatically on first run), initialize your **Super Admin** account via the Sign-In / Setup Admin screen, **or** configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` (minimum 8 characters) in a local gitignored `.env` file (see `.env.example`) or your deployment environment variables.
+   - When `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set, `db.init_db()` automatically creates or syncs that Super Admin account on startup without storing passwords in GitHub.
+   - Optional variables when creating a new Super Admin: `ADMIN_NAME`, `ADMIN_MOBILE`, `ADMIN_EMPLOYEE_ID`.
 
 ---
 
