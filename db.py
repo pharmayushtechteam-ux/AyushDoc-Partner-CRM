@@ -14,6 +14,32 @@ from datetime import datetime, timedelta, timezone
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.environ.get("AYUSH_CRM_DB", os.path.join(BASE_DIR, "crm.db"))
 SECRET_KEY_PATH = os.path.join(BASE_DIR, ".crm_secret_key")
+ENV_FILE_PATH = os.path.join(BASE_DIR, ".env")
+
+
+def _load_local_env_file(env_path: str | None = None) -> None:
+    """Load simple KEY=VALUE pairs from a local .env file without overriding existing env vars."""
+    path = env_path or ENV_FILE_PATH
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[7:].strip()
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip()
+                if not key:
+                    continue
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+                    value = value[1:-1]
+                os.environ.setdefault(key, value)
+    except OSError:
+        pass
 
 
 def _get_encryption_key() -> bytes:
@@ -195,7 +221,8 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
 
 
 def init_db(db_path: str | None = None) -> None:
-    """Run idempotent schema migrations and seed system roles (NO fake users)."""
+    """Run idempotent schema migrations, seed system roles, and sync optional env Super Admin."""
+    _load_local_env_file()
     conn = get_connection(db_path)
     try:
         with conn:
@@ -773,8 +800,97 @@ def init_db(db_path: str | None = None) -> None:
                         """,
                         (name, cat, lang, hdr, bdy, ftr, st, now_tpl, now_tpl),
                     )
+
+            sync_env_super_admin(conn)
     finally:
         conn.close()
+
+
+def sync_env_super_admin(conn: sqlite3.Connection) -> None:
+    """
+    Optionally bootstrap or update a Super Admin account from environment variables
+    (ADMIN_EMAIL and ADMIN_PASSWORD, plus optional ADMIN_NAME / ADMIN_MOBILE / ADMIN_EMPLOYEE_ID).
+    Safe & idempotent: does nothing if env vars are unset or already match.
+    """
+    admin_email = (os.environ.get("ADMIN_EMAIL") or "").strip().lower()
+    admin_password = os.environ.get("ADMIN_PASSWORD") or ""
+    if not admin_email or not admin_password:
+        return
+    if len(admin_password) < 8:
+        print("Warning: ADMIN_PASSWORD must be at least 8 characters long; skipping env Super Admin sync.")
+        return
+
+    role_row = conn.execute("SELECT id FROM roles WHERE slug = 'super_admin'").fetchone()
+    if not role_row:
+        return
+    super_admin_role_id = int(role_row["id"])
+    now = utc_now_iso()
+
+    existing = conn.execute(
+        "SELECT id, full_name, email, role_id, status, password_hash, password_salt FROM users WHERE lower(email) = ?",
+        (admin_email,),
+    ).fetchone()
+
+    if existing:
+        pw_matches = verify_password(admin_password, existing["password_hash"], existing["password_salt"])
+        if pw_matches and existing["status"] == "Active" and int(existing["role_id"]) == super_admin_role_id:
+            if not is_initial_setup_completed(conn):
+                mark_initial_setup_completed(conn, int(existing["id"]))
+            return
+
+        pw_hash, pw_salt = hash_password(admin_password)
+        conn.execute(
+            """
+            UPDATE users
+            SET role_id = ?, status = 'Active', password_hash = ?, password_salt = ?,
+                reset_token_hash = '', reset_expires_at = '', updated_at = ?
+            WHERE id = ?
+            """,
+            (super_admin_role_id, pw_hash, pw_salt, now, existing["id"]),
+        )
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (existing["id"],))
+        mark_initial_setup_completed(conn, int(existing["id"]))
+        log_activity(
+            conn,
+            int(existing["id"]),
+            existing["full_name"],
+            "ADMIN_ENV_SYNC",
+            "auth",
+            str(existing["id"]),
+            f"Super Admin credentials synced from environment for {existing['email']}",
+            "127.0.0.1",
+        )
+        return
+
+    admin_name = (os.environ.get("ADMIN_NAME") or "Super Admin").strip() or "Super Admin"
+    admin_mobile = (os.environ.get("ADMIN_MOBILE") or "").strip()
+    emp_id = (os.environ.get("ADMIN_EMPLOYEE_ID") or "ADMIN-001").strip() or "ADMIN-001"
+    if conn.execute("SELECT 1 FROM users WHERE lower(employee_id) = lower(?)", (emp_id,)).fetchone():
+        emp_id = f"ADMIN-{secrets.token_hex(3).upper()}"
+
+    pw_hash, pw_salt = hash_password(admin_password)
+    cur = conn.execute(
+        """
+        INSERT INTO users (
+            full_name, email, mobile, employee_id, designation, role_id,
+            status, password_hash, password_salt, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, 'System Super Administrator', ?, 'Active', ?, ?, ?, ?)
+        """,
+        (admin_name, admin_email, admin_mobile, emp_id, super_admin_role_id, pw_hash, pw_salt, now, now),
+    )
+    new_user_id = int(cur.lastrowid)
+    mark_initial_setup_completed(conn, new_user_id)
+    log_activity(
+        conn,
+        new_user_id,
+        admin_name,
+        "ADMIN_ENV_BOOTSTRAP",
+        "auth",
+        str(new_user_id),
+        f"Super Admin bootstrapped from environment for {admin_email}",
+        "127.0.0.1",
+    )
 
 
 def is_initial_setup_completed(conn: sqlite3.Connection) -> bool:
